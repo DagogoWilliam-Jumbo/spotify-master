@@ -63,11 +63,11 @@
   #player { text-align: center; margin-bottom: 10px; }
   #track { margin: 0 8px 6px; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #controls { display: flex; justify-content: center; align-items: center; gap: 22px; }
-  #controls button { width: 48px; height: 48px; padding: 0; border-radius: 50%; display: grid; place-items: center; background: none; color: var(--paper); }
+  #controls button { flex: none; width: 48px; height: 48px; padding: 0; border-radius: 50%; display: grid; place-items: center; background: none; color: var(--paper); }
   #controls #toggle { width: 60px; height: 60px; background: var(--paper); color: var(--sleeve); }
   #controls button:disabled { opacity: .45; }
   #controls svg { width: 26px; height: 26px; fill: currentColor; }
-  .spacer { width: 48px; }  /* keeps play in the middle, opposite the repeat button */
+  .spacer { flex: none; width: 48px; }  /* keeps play in the middle, opposite the repeat button */
   #controls #repeat { position: relative; color: var(--soft); }
   #controls #repeat.on { color: var(--label); }
   #repeat.on::after { content: ""; position: absolute; bottom: 4px; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
@@ -95,6 +95,7 @@
     #ideas button { padding: 8px 0; }
     form button { padding: 10px 12px; }
     input { padding-inline: 10px; }
+    #controls { gap: 10px; }
   }
 </style>
 
