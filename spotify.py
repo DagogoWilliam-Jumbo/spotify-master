@@ -356,12 +356,16 @@ class Spotify:
             self._player("POST", "/queue", device_id, uri=uri)
         return {"queued": len(uris)}
 
-    def get_queue(self):
+    def get_queue(self, art=False):
+        """The current song and what is next. Pictures are only for the page."""
         found = self.request("GET", "/me/player/queue")
         current = found.get("currently_playing")
         return {
             "now": describe(current) if current else None,
-            "next": [describe(item) for item in found.get("queue", [])],
+            "next": [
+                {**describe(item), "art": cover(item)} if art else describe(item)
+                for item in found.get("queue", [])
+            ],
         }
 
     def arrange_queue(self, uris, device_id=""):

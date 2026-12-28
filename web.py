@@ -184,6 +184,7 @@ def make_server(session, port=PORT, phone_host=""):
             pages = {
                 "/playing": lambda: spotify.now_playing(),
                 "/devices": lambda: spotify.devices(),
+                "/queue": lambda: spotify.get_queue(art=True),
             }
             if self.path not in pages:
                 return self._send(404, "{}")

@@ -65,6 +65,12 @@
   #mini .line { display: flex; align-items: center; gap: 10px; padding: 8px; }
   #open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; text-align: left; }
   #thumb { width: 42px; border-radius: 4px; }
+  #queue { margin: 0 8px 6px; width: calc(100% - 16px); max-width: 920px; align-self: center; max-height: 40vh; overflow-y: auto; flex: none; padding: 0 12px 8px; border-radius: 8px; background: var(--raised); }
+  #queue h2 { position: sticky; top: 0; margin: 0 0 4px; padding: 10px 0 4px; font-size: 15px; background: var(--raised); }
+  #queue .song { display: flex; align-items: center; gap: 10px; padding: 5px 0; }
+  #queue .song .cover { width: 40px; border-radius: 4px; }
+  #queue .song div { min-width: 0; }
+  #queuebutton[aria-expanded="true"] { color: var(--green); }
   #open div { min-width: 0; }
   #mini b { font-size: 13px; }
   #device { color: var(--green); font-size: 11px; }
@@ -125,12 +131,17 @@
 </div>
 
 <p id="voice" role="status"></p>
+<section id="queue" aria-label="Up next" hidden>
+  <h2>Up next</h2>
+  <div id="upnext"></div>
+</section>
 <div id="mini">
   <div class="line">
     <button type="button" id="open" aria-label="Open now playing">
       <img id="thumb" class="cover" alt="">
       <div><b id="minititle" class="cut">Checking what's playing...</b><span id="miniartist" class="cut soft"></span><span id="device" class="cut"></span></div>
     </button>
+    <button type="button" class="icon" id="queuebutton" aria-label="Queue" aria-expanded="false" aria-controls="queue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v2H3zM3 11h12v2H3zM3 17h12v2H3zM17 11l5 4-5 4z"/></svg></button>
     <button type="button" class="icon" id="minilike" data-button="like" aria-label="Save to Liked Songs"><svg class="heart-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M16.5 4c-1.8 0-3.4 1-4.5 2.4C10.900 5 9.300 4 7.500 4 4.700 4 3 6.300 3 9.200c0 5.500 9 11.300 9 11.300s9-5.800 9-11.300C21 6.300 19.300 4 16.500 4zM12 18.100C9.600 16.400 5 12.400 5 9.200 5 7.300 6 6 7.500 6c1.500 0 2.800 1.100 3.500 2.600h2C13.700 7.100 15 6 16.500 6 18 6 19 7.300 19 9.200c0 3.200-4.600 7.200-7 8.900z"/></svg><svg class="heart-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-8-5-8-11a4.6 4.6 0 0 1 8-3 4.6 4.6 0 0 1 8 3c0 6-8 11-8 11z"/></svg></button>
     <button type="button" class="icon" id="minitoggle" data-button="play" aria-label="Play"><svg class="play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l12 7-12 7z"/></svg><svg class="pause-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></button>
   </div>
@@ -277,6 +288,7 @@ async function checkPlaying() {
     now = await get("/playing");
     progressAt = Date.now();
     showNow();
+    loadQueue();
   } catch (error) {
     now = {};
     showNow();
@@ -329,6 +341,34 @@ $("devicebutton").onclick = async () => {
   } catch (error) {
     say(error.message);
   }
+};
+
+// Up next: read again with each look at the player while it is open.
+let queueShown = "";
+async function loadQueue() {
+  if ($("queue").hidden) return;
+  try {
+    const {next} = await get("/queue");
+    const fresh = JSON.stringify(next);
+    if (fresh === queueShown) return;  // redrawing would lose your place in the list
+    queueShown = fresh;
+    $("upnext").replaceChildren(...next.map(song => {
+      const image = el("img", "cover");
+      image.alt = "";
+      if (song.art) image.src = song.art;
+      return el("div", "song", image, el("div", "", el("span", "cut", song.name), el("span", "cut soft", song.artists.join(", "))));
+    }));
+    if (!next.length) $("upnext").append(el("p", "soft", "Nothing is queued."));
+  } catch (error) {
+    queueShown = "";
+    $("upnext").replaceChildren(el("p", "soft", "Can't see the queue."));
+  }
+}
+
+$("queuebutton").onclick = () => {
+  $("queue").hidden = !$("queue").hidden;
+  $("queuebutton").setAttribute("aria-expanded", String(!$("queue").hidden));
+  loadQueue();
 };
 
 // The agent chat
