@@ -45,7 +45,7 @@
 
   #empty { min-height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 24px; padding: 16px 0; }
   .talking #empty { display: none; }
-  #empty .record { width: min(62vw, 240px, 32vh); align-self: center; box-shadow: 0 24px 48px #0006; }
+  #empty .record { width: min(62vw, 240px, 26vh); align-self: center; box-shadow: 0 24px 48px #0006; }
   h2 { font-size: 40px; line-height: 1.05; font-weight: 800; }
   #ideas { display: grid; }
   #ideas button {
@@ -74,6 +74,13 @@
   form:focus-within { outline: 2px solid var(--soft); }
   input:focus { outline: 0; }
   button:focus-visible { outline: 2px solid var(--paper); outline-offset: 2px; }
+  @media (max-width: 360px), (max-height: 620px) {
+    h2 { font-size: 30px; }
+    #empty { gap: 16px; }
+    #ideas button { padding: 8px 0; }
+    form button { padding: 10px 12px; }
+    input { padding-inline: 10px; }
+  }
 </style>
 
 <header>
@@ -97,7 +104,7 @@
   <p id="status" role="status"></p>
   <p id="voice" role="status"></p>
   <form id="form">
-    <input id="text" placeholder="Ask for anything" autocomplete="off" enterkeyhint="send" aria-label="Message">
+    <input id="text" placeholder="Ask..." autocomplete="off" enterkeyhint="send" aria-label="Message">
     <button type="button" id="mic" hidden>Speak</button>
     <button id="send">Send</button>
   </form>
