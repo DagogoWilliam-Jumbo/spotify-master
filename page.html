@@ -14,6 +14,7 @@
 <h1>Spotify agent</h1>
 <div id="log" aria-live="polite"></div>
 <p id="status"></p>
+<p id="voice" role="status"></p>
 <form id="form">
   <input id="text" placeholder="Play something calm" autocomplete="off" aria-label="Message">
   <button type="button" id="mic" hidden>Speak</button>
@@ -69,14 +70,46 @@ $("form").addEventListener("submit", async event => {
 });
 
 // Voice input, where the browser supports it. The browser may send audio to its own speech service.
+// Errors go in #voice, because the refresh loop rewrites #status.
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 if (Recognition) {
   const recognition = new Recognition();
+  recognition.interimResults = true;  // show words as they are heard
+  const problems = {
+    "not-allowed": "Microphone or speech access is blocked for this page. Allow it in your browser and Mac privacy settings.",
+    "service-not-allowed": "Speech recognition is off. Turn on Dictation in System Settings > Keyboard.",
+    "audio-capture": "No microphone was found.",
+    "network": "The speech service could not be reached.",
+  };
+  let listening = false, heard = "", timer = null;
+  // Safari can keep listening forever, so stop after a pause.
+  const stopAfter = ms => { clearTimeout(timer); timer = setTimeout(() => recognition.stop(), ms); };
   $("mic").hidden = false;
-  $("mic").onclick = () => { try { recognition.start(); $("mic").textContent = "Listening..."; } catch (e) {} };
-  recognition.onresult = event => { $("text").value = event.results[0][0].transcript; };
-  recognition.onerror = () => { $("status").textContent = "Could not hear you."; };
-  recognition.onend = () => { $("mic").textContent = "Speak"; };
+  $("mic").onclick = () => {
+    if (listening) return recognition.stop();
+    try { recognition.start(); } catch (error) { return; }
+    listening = true;
+    heard = "";
+    $("voice").textContent = "";
+    $("mic").textContent = "Stop";
+    stopAfter(8000);
+  };
+  recognition.onresult = event => {
+    heard = Array.from(event.results, result => result[0].transcript).join("");
+    $("text").value = heard;
+    stopAfter(1500);
+  };
+  recognition.onerror = event => {
+    $("voice").textContent = problems[event.error] || "Could not hear you (" + event.error + ").";
+  };
+  recognition.onend = () => {
+    clearTimeout(timer);
+    listening = false;
+    $("mic").textContent = "Speak";
+    if (heard.trim()) $("form").requestSubmit();
+    else if (!$("voice").textContent)
+      $("voice").textContent = "I heard nothing. Check the microphone, or type your request.";
+  };
 }
 loop();
 </script>
