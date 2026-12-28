@@ -48,6 +48,15 @@
   #text { flex: 1; min-width: 0; padding: 9px 14px; background: none; font-size: 16px; }
   form button { padding: 9px 14px; border-radius: 22px; font-weight: 700; }
   #send { background: var(--green); color: #000; }
+  /* While the agent works, Send turns into the app icon inside a spinning ring. */
+  #send svg { display: none; width: 24px; height: 24px; }
+  #send.busy { opacity: 1; cursor: default; position: relative; flex: none; width: 42px; padding: 0; display: grid; place-items: center; background: none; }
+  #send.busy span { display: none; }
+  #send.busy svg { display: block; animation: beat .9s ease-in-out infinite alternate; }
+  #send.busy::before { content: ""; position: absolute; inset: 1px; border-radius: 50%; border: 3px solid #ffffff26; border-top-color: var(--green); animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(1turn); } }
+  @keyframes beat { to { transform: scale(.8); } }
+  @media (prefers-reduced-motion: reduce) { #send.busy svg { animation: none; } #send.busy::before { animation-duration: 3s; } }
 
   /* Mini player */
   #voice { margin: 0 12px 6px; padding: 8px 12px; border-radius: 8px; background: #fff; color: #121212; font-size: 13px; font-weight: 600; }
@@ -107,7 +116,10 @@
     <form id="form">
       <input id="text" placeholder="Ask..." autocomplete="off" enterkeyhint="send" aria-label="Message">
       <button type="button" id="mic" hidden>Speak</button>
-      <button id="send">Send</button>
+      <button id="send" aria-label="Send"><span>Send</span><svg viewBox="232 244 560 580" aria-hidden="true">
+        <g fill="#1ed760"><rect x="232" y="244" width="560" height="480" rx="190"/><path d="M300 604L262 802L460 704z"/></g>
+        <g fill="#121212"><ellipse cx="417" cy="564" rx="65" ry="52"/><ellipse cx="625" cy="526" rx="65" ry="52"/><path d="M444 354l246-45v217h-38V420l-170 31v113h-38z"/></g>
+      </svg></button>
     </form>
   </section>
 </div>
@@ -338,15 +350,22 @@ async function refresh() {
     state.log.slice(shown).forEach(addMessage);
     shown = state.log.length;
     document.body.classList.toggle("talking", shown > 0);
-    $("status").textContent = state.busy ? "Working on it..." : "";
-    $("send").disabled = state.busy;
+    $("status").textContent = "";
+    showBusy(state.busy);
     if (state.question && state.question.id !== asked) {
       asked = state.question.id;
       await call("/confirm", {id: asked, yes: confirm(state.question.text)});
     }
   } catch (error) {
+    showBusy(false);
     $("status").textContent = stopped;
   }
+}
+
+function showBusy(busy) {
+  $("send").disabled = busy;
+  $("send").classList.toggle("busy", busy);
+  $("send").setAttribute("aria-label", busy ? "Working" : "Send");
 }
 
 async function loop() {
@@ -359,7 +378,7 @@ $("form").addEventListener("submit", async event => {
   const text = $("text").value.trim();
   if (!text || $("send").disabled) return;
   const response = await call("/chat", {text});
-  if (response.ok) $("text").value = "";
+  if (response.ok) { $("text").value = ""; showBusy(true); }
 });
 
 $("ideas").addEventListener("click", event => {
