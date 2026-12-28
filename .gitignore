@@ -1,0 +1,22 @@
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.swp
+
+# Common dependency / build dirs
+node_modules/
+__pycache__/
+.venv/
+venv/
+dist/
+build/
+*.pyc
+
+# Secrets
+.env
+.spotify_token.json
+.synced.json
+.unavailable.json
+.preferences.json
+routines.log
+.chat.json
