@@ -63,7 +63,7 @@ check `routines.log` after the first night.
 .venv/bin/python make_app.py
 ```
 
-Creates "Spotify Agent" in your Applications folder (in your home folder). It needs Google Chrome.
+Creates "Spotify Agent" in your Applications folder (in your home folder). It starts the agent and opens it in Safari.
 Quit it from the Dock to stop the agent.
 
 ## iPhone

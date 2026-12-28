@@ -1,6 +1,7 @@
 """Build "Spotify Agent.app" in ~/Applications (macOS). Run again if this folder moves."""
 
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -24,8 +25,7 @@ def script():
         f"--no-browser >> {shlex.quote(str(LOG))} 2>&1 & }}; "
         f"for i in $(seq 60); do {listening} && exit 0; sleep 0.5; done; exit 1"
     )
-    # Chrome's app mode gives a window without tabs or an address bar.
-    window = f'open -na "Google Chrome" --args --app={URL} || open {URL}'
+    window = f"open -a Safari {URL}"
     stop = f"pkill -f {shlex.quote(server + ' --no-browser')} || true"
     return f"""on openWindow()
     try
@@ -53,6 +53,8 @@ end quit
 
 if __name__ == "__main__":
     APP.parent.mkdir(exist_ok=True)
+    # osacompile ignores -s (stay open) when the app already exists.
+    shutil.rmtree(APP, ignore_errors=True)
     with tempfile.NamedTemporaryFile("w", suffix=".applescript") as source:
         source.write(script())
         source.flush()
