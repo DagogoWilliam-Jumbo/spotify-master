@@ -12,6 +12,9 @@
   :root { --base: #121212; --raised: #1f1f1f; --higher: #2a2a2a; --text: #fff; --soft: #b3b3b3; --green: #1ed760; color-scheme: dark; }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
+  /* Only the lists scroll. The page behind them stays still, so nothing bounces or drags along. */
+  html, body { overflow: hidden; overscroll-behavior: none; }
+  #talk, #queue, #full { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: thin; scrollbar-color: #ffffff40 transparent; }
   html { background: var(--base); }
   body { margin: 0; height: 100vh; height: 100dvh; display: flex; flex-direction: column;
     padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
@@ -449,7 +452,19 @@ function addMessage(entry) {
   // Replies use **bold**.
   entry.text.split("**").forEach((part, i) => line.append(i % 2 ? el("strong", "", part) : part));
   $("log").append(line);
-  line.scrollIntoView({block: "nearest"});
+}
+
+// Follow new messages, unless you have scrolled up to read older ones.
+function addMessages(entries) {
+  if (!entries.length) return;
+  const talk = $("talk");
+  const following = talk.scrollHeight - talk.scrollTop - talk.clientHeight < 80;
+  const first = !$("log").children.length;
+  entries.forEach(addMessage);
+  document.body.classList.toggle("talking", true);  // hide the suggestions before measuring
+  if (!following && !first && entries.at(-1).who !== "You") return;
+  const calm = first || matchMedia("(prefers-reduced-motion: reduce)").matches;  // old chats just appear
+  talk.scrollTo({top: talk.scrollHeight, behavior: calm ? "auto" : "smooth"});
 }
 
 async function refresh() {
@@ -459,7 +474,7 @@ async function refresh() {
     if (response.status === 403) { location.reload(); return; }
     if (!response.ok) { $("status").textContent = stopped; return; }
     const state = await response.json();
-    state.log.slice(shown).forEach(addMessage);
+    addMessages(state.log.slice(shown));
     shown = state.log.length;
     document.body.classList.toggle("talking", shown > 0);
     $("status").textContent = "";
