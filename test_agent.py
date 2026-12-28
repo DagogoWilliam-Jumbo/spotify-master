@@ -218,7 +218,7 @@ class Tests(unittest.TestCase):
     def test_deleting_a_playlist_asks_by_name_first(self):
         spotify = FakeSpotify([])
         spotify.request = mock.Mock(return_value={"name": "Gym"})
-        block = SimpleNamespace(id="1", name="delete_playlist", input={"playlist": "abc"})
+        block = NS(id="1", name="delete_playlist", input={"playlist": "abc"})
         asked = []
         result = agent.run_tool(spotify, block, lambda q: asked.append(q) or False)
         self.assertEqual(asked, ["Delete the playlist 'Gym'?"])
