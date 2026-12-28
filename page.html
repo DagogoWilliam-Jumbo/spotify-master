@@ -101,6 +101,10 @@ if (Recognition) {
   };
   recognition.onerror = event => {
     $("voice").textContent = problems[event.error] || "Could not hear you (" + event.error + ").";
+    // Safari does not always send onend after an error.
+    clearTimeout(timer);
+    listening = false;
+    $("mic").textContent = "Speak";
   };
   recognition.onend = () => {
     clearTimeout(timer);
