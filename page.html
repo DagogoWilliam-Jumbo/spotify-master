@@ -2,6 +2,8 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Spotify Agent">
 <title>Spotify agent</title>
 <style>
   :root { color-scheme: light dark; }
@@ -36,7 +38,9 @@ function call(path, body) {
 async function refresh() {
   try {
     const response = await call("/state");
-    if (!response.ok) { $("status").textContent = "Reload the page."; return; }
+    // A restarted agent has a new token. A home screen app has no reload button.
+    if (response.status === 403) { location.reload(); return; }
+    if (!response.ok) { $("status").textContent = "The agent is not running."; return; }
     const state = await response.json();
     for (const entry of state.log.slice(shown)) {
       const line = document.createElement("p");
@@ -72,7 +76,8 @@ $("form").addEventListener("submit", async event => {
 // Voice input, where the browser supports it. The browser may send audio to its own speech service.
 // Errors go in #voice, because the refresh loop rewrites #status.
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-if (Recognition) {
+// Speech recognition is unreliable in iPhone home screen apps; the keyboard microphone works there.
+if (Recognition && !navigator.standalone) {
   const recognition = new Recognition();
   recognition.interimResults = true;  // show words as they are heard
   const problems = {

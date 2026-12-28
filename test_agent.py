@@ -152,6 +152,24 @@ class Tests(unittest.TestCase):
         call("/confirm", {"id": question["id"], "yes": True}, auth)
         self.assertEqual(wait(lambda s: not s["busy"])["log"][-1]["text"], "removed")
 
+    def test_phone_needs_tailscale_identity(self):
+        server = web.make_server(web.Session(None), port=0, phone_host="mac.example.ts.net")
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+
+        def status(headers):
+            url = f"http://127.0.0.1:{server.server_address[1]}/"
+            try:
+                with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=5) as r:
+                    return r.status
+            except urllib.error.HTTPError as error:
+                return error.code
+
+        phone = {"Host": "mac.example.ts.net"}
+        self.assertEqual(status(phone), 403)
+        self.assertEqual(status({**phone, "Tailscale-User-Login": "me"}), 200)
+
     def test_nightly_job(self):
         job = routines.job()
         self.assertEqual(job["ProgramArguments"][-1], "run")

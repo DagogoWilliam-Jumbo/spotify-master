@@ -66,6 +66,17 @@ check `routines.log` after the first night.
 Creates "Spotify Agent" in your Applications folder (in your home folder). It needs Google Chrome.
 Quit it from the Dock to stop the agent.
 
+## iPhone
+
+Your Mac does the work, so it must be on with the agent running.
+
+1. Install [Tailscale](https://tailscale.com/download) on the Mac and iPhone and sign in to the same account.
+2. Run `tailscale serve --bg 8765` on the Mac. Never use `tailscale funnel`, which is public.
+3. Restart the agent. Open the `https://...ts.net` address on the iPhone in Safari,
+   then Share, Add to Home Screen. Use the keyboard microphone to speak.
+
+`tailscale serve --bg 8765 off` turns phone access off.
+
 ## Test
 
 ```bash

@@ -1,7 +1,9 @@
-"""Chat page on this computer only: http://127.0.0.1:8765"""
+"""Chat page: http://127.0.0.1:8765, plus your own phone through Tailscale."""
 
 import json
 import secrets
+import shutil
+import subprocess
 import sys
 import threading
 import webbrowser
@@ -68,7 +70,20 @@ class Session:
                 self.decided.set()
 
 
-def make_server(session, port=PORT):
+def tailscale_name():
+    """This Mac's private Tailscale address, or "" when Tailscale is not set up."""
+    for command in (shutil.which("tailscale"), "/Applications/Tailscale.app/Contents/MacOS/Tailscale"):
+        if not command:
+            continue
+        try:
+            done = subprocess.run([command, "status", "--json"], capture_output=True, timeout=5)
+            return json.loads(done.stdout)["Self"]["DNSName"].rstrip(".")
+        except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
+            continue
+    return ""
+
+
+def make_server(session, port=PORT, phone_host=""):
     token = secrets.token_urlsafe(24)
 
     class Handler(BaseHTTPRequestHandler):
@@ -85,7 +100,12 @@ def make_server(session, port=PORT):
         def _local(self):
             # Refuses other host names, which blocks DNS rebinding from web pages.
             port = self.server.server_address[1]
-            return self.headers.get("Host") in (f"127.0.0.1:{port}", f"localhost:{port}")
+            host = self.headers.get("Host")
+            if phone_host and host == phone_host:
+                # "tailscale serve" adds this for your own devices. Public (Funnel)
+                # traffic does not carry it, so it stays locked out.
+                return bool(self.headers.get("Tailscale-User-Login"))
+            return host in (f"127.0.0.1:{port}", f"localhost:{port}")
 
         def _trusted(self):
             sent = self.headers.get("X-Token", "")
@@ -127,9 +147,12 @@ def make_server(session, port=PORT):
 
 def main():
     spotify = connect_spotify()
-    server = make_server(Session(Chat(anthropic.Anthropic(), spotify)))
+    phone = tailscale_name()
+    server = make_server(Session(Chat(anthropic.Anthropic(), spotify)), phone_host=phone)
     url = f"http://127.0.0.1:{PORT}"
     print(f"Chat page: {url}  (Ctrl+C to stop)")
+    if phone:
+        print(f"On your phone: https://{phone}  (after: tailscale serve --bg {PORT})")
     if "--no-browser" not in sys.argv:
         webbrowser.open(url)
     try:
