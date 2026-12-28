@@ -140,7 +140,7 @@ def make_server(session, port=PORT, phone_host=""):
 
     class Handler(BaseHTTPRequestHandler):
         def _send(self, status, body, kind="application/json"):
-            data = body.encode()
+            data = body if isinstance(body, bytes) else body.encode()
             self.send_response(status)
             self.send_header("Content-Type", kind + "; charset=utf-8")
             self.send_header("Content-Length", str(len(data)))
@@ -166,6 +166,8 @@ def make_server(session, port=PORT, phone_host=""):
         def do_GET(self):
             if self.path == "/" and self._local():
                 self._send(200, PAGE.read_text().replace("__TOKEN__", token), "text/html")
+            elif self.path == "/touch-icon.png" and self._local():  # the iPhone sends no token
+                self._send(200, PAGE.with_name("touch-icon.png").read_bytes(), "image/png")
             elif self.path == "/state" and self._trusted():
                 self._send(200, json.dumps(session.state()))
             elif self._trusted():
