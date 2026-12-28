@@ -200,11 +200,9 @@ class Tests(unittest.TestCase):
 
     def test_screen_buttons_check_what_the_page_sends(self):
         spotify = FakeSpotify([])
-        self.assertEqual(web.press(spotify, "play-context", "spotify:playlist:a"), "")
-        self.assertEqual(spotify.calls[-1][2], {"context_uri": "spotify:playlist:a"})
         self.assertEqual(web.press(spotify, "like", "spotify:track:1"), "")
         self.assertTrue(spotify.is_liked("spotify:track:1"))
-        for button, value in (("play-context", "http://x"), ("seek", "5"), ("delete-all", None)):
+        for button, value in (("like", "http://x"), ("seek", "5"), ("delete-all", None)):
             with self.assertRaises(ValueError):
                 web.press(spotify, button, value)
 

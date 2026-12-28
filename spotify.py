@@ -314,35 +314,6 @@ class Spotify:
     def seek(self, position_ms, device_id=""):
         return self._player("PUT", "/seek", device_id, position_ms=max(0, int(position_ms)))
 
-    def play_liked(self, device_id=""):
-        """Play the most recent liked songs."""
-        found = self.request("GET", "/me/tracks", {"limit": 50})
-        uris = [e["track"]["uri"] for e in found["items"] if e.get("track")]
-        return self.play(uris, device_id=device_id)
-
-    # What the Home, Search and Library screens show
-
-    def playlist_cards(self):
-        return [card(p, "playlist") for p in self.pages("/me/playlists", 50) if p]
-
-    def home(self):
-        recent = self.request("GET", "/me/player/recently-played", {"limit": 50})
-        tracks = {e["track"]["uri"]: card(e["track"], "track") for e in recent["items"]}
-        artists = self.request("GET", "/me/top/artists", {"limit": 10})
-        return {
-            "playlists": self.playlist_cards(),
-            "recent": list(tracks.values())[:12],
-            "artists": [card(a, "artist") for a in artists["items"]],
-        }
-
-    def search_cards(self, query):
-        kinds = ("track", "artist", "album", "playlist")
-        found = self.request("GET", "/search", {"q": query, "type": ",".join(kinds), "limit": 8})
-        return {
-            kind + "s": [card(i, kind) for i in found.get(kind + "s", {}).get("items", []) if i]
-            for kind in kinds
-        }
-
     def playing_from(self, context):
         """The playlist, album or artist the song is playing from, in words."""
         if not context:
@@ -488,15 +459,6 @@ def cover(item):
     """Address of the song's cover picture (the medium size), or ""."""
     images = item.get("album", {}).get("images") or item.get("images") or []
     return images[min(1, len(images) - 1)]["url"] if images else ""
-
-
-def card(item, kind):
-    """A picture, two lines of text and the URI to play."""
-    if kind in ("track", "album"):
-        line = ", ".join(a.get("name", "") for a in item.get("artists", []))
-    else:
-        line = kind.title()
-    return {"uri": item.get("uri", ""), "name": item.get("name", ""), "line": line, "art": cover(item)}
 
 
 def read_json(path, default):

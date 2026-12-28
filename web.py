@@ -6,7 +6,6 @@ import shutil
 import subprocess
 import sys
 import threading
-import urllib.parse
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -93,7 +92,6 @@ BUTTONS = {
     **{f"repeat-{mode}": ("set_repeat", {"mode": mode}) for mode in ("off", "context", "track")},
     "shuffle-on": ("set_shuffle", {"on": True}),
     "shuffle-off": ("set_shuffle", {"on": False}),
-    "play-liked": ("play_liked", {}),
 }
 
 
@@ -107,12 +105,6 @@ def action_for(button, value):
         return BUTTONS[button]
     if button == "seek" and isinstance(value, int):
         return "seek", {"position_ms": value}
-    if button == "play-tracks" and value and all(map(is_uri, value)):
-        return "play", {"uris": value[:50]}
-    if button == "play-context" and is_uri(value):
-        return "play", {"context_uri": value}
-    if button == "queue" and is_uri(value):
-        return "queue", {"uri": value}
     if button == "device" and isinstance(value, str) and value:
         return "switch_device", {"device_id": value}
     if button in ("like", "unlike") and is_uri(value):
@@ -182,20 +174,15 @@ def make_server(session, port=PORT, phone_host=""):
                 self._send(403, "{}")
 
         def _data(self):
-            url = urllib.parse.urlparse(self.path)
-            query = dict(urllib.parse.parse_qsl(url.query)).get("q", "")[:200]
             spotify = session.chat.spotify
             pages = {
                 "/playing": lambda: spotify.now_playing(),
-                "/home": lambda: spotify.home(),
-                "/library": lambda: spotify.playlist_cards(),
                 "/devices": lambda: spotify.devices(),
-                "/search": lambda: spotify.search_cards(query),
             }
-            if url.path not in pages:
+            if self.path not in pages:
                 return self._send(404, "{}")
             try:
-                self._send(200, json.dumps(pages[url.path]()))
+                self._send(200, json.dumps(pages[self.path]()))
             except SpotifyError as error:
                 self._send(502, json.dumps({"problem": str(error)[:200]}))
 
