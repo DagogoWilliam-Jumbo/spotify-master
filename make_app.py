@@ -23,6 +23,8 @@ INFO = {
     "NSHighResolutionCapable": True,
     # Lets the window load the page from this Mac over plain http.
     "NSAppTransportSecurity": {"NSAllowsLocalNetworking": True},
+    "NSMicrophoneUsageDescription": "Spotify Agent listens when you press the microphone button.",
+    "NSSpeechRecognitionUsageDescription": "Spotify Agent turns what you say into a request.",
     "AgentFolder": str(HERE),
     "AgentPython": sys.executable,
     "AgentLog": str(LOG),

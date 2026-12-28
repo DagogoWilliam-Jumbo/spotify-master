@@ -1,5 +1,7 @@
 // The Mac window for Spotify Agent: starts web.py and shows its page. Built by make_app.py.
+import AVFoundation
 import Cocoa
+import Speech
 import WebKit
 
 let info = Bundle.main.infoDictionary!
@@ -8,19 +10,100 @@ let python = info["AgentPython"] as! String
 let logFile = info["AgentLog"] as! String
 let address = URL(string: "http://127.0.0.1:8765")!
 
+// Web speech does not work in this window, so the page's microphone button is given a
+// stand-in that asks the Mac to listen instead.
+let speechBridge = """
+window.SpeechRecognition = class {
+  start() { window.listener = this; webkit.messageHandlers.mic.postMessage("start"); }
+  stop() { webkit.messageHandlers.mic.postMessage("stop"); }
+};
+"""
+
+final class Listener: NSObject, WKScriptMessageHandler {
+    weak var web: WKWebView?
+    let speech = SFSpeechRecognizer()
+    let engine = AVAudioEngine()
+    var request: SFSpeechAudioBufferRecognitionRequest?
+    var task: SFSpeechRecognitionTask?
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        if message.body as? String == "start" { askThenStart() } else { finish() }
+    }
+
+    // macOS asks you once for each of these.
+    func askThenStart() {
+        SFSpeechRecognizer.requestAuthorization { status in
+            AVCaptureDevice.requestAccess(for: .audio) { microphone in
+                DispatchQueue.main.async {
+                    if status == .authorized && microphone { self.start() } else { self.fail("not-allowed") }
+                }
+            }
+        }
+    }
+
+    func start() {
+        finish(tellPage: false)
+        guard let speech = speech, speech.isAvailable else { return fail("service-not-allowed") }
+        let input = engine.inputNode
+        let format = input.outputFormat(forBus: 0)
+        guard format.channelCount > 0 && format.sampleRate > 0 else { return fail("audio-capture") }
+        let request = SFSpeechAudioBufferRecognitionRequest()
+        request.shouldReportPartialResults = true
+        // Keep the sound on this Mac when it can do the work itself.
+        if speech.supportsOnDeviceRecognition { request.requiresOnDeviceRecognition = true }
+        input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in request.append(buffer) }
+        engine.prepare()
+        do { try engine.start() } catch {
+            input.removeTap(onBus: 0)
+            return fail("audio-capture")
+        }
+        self.request = request
+        task = speech.recognitionTask(with: request) { [weak self] result, error in
+            DispatchQueue.main.async {
+                guard let self = self, self.request === request else { return }
+                if let text = result?.bestTranscription.formattedString, !text.isEmpty { self.heard(text) }
+                if error != nil || result?.isFinal == true { self.finish() }
+            }
+        }
+    }
+
+    func finish(tellPage: Bool = true) {
+        guard request != nil else { return }
+        engine.stop()
+        engine.inputNode.removeTap(onBus: 0)
+        request?.endAudio()
+        task?.cancel()
+        request = nil
+        task = nil
+        if tellPage { run("window.listener.onend()") }
+    }
+
+    func heard(_ text: String) {
+        // Sent as JSON so that nothing spoken can be read as code.
+        guard let data = try? JSONSerialization.data(withJSONObject: [[["transcript": text]]]),
+              let results = String(data: data, encoding: .utf8) else { return }
+        run("window.listener.onresult({results: \(results)})")
+    }
+
+    func fail(_ reason: String) { run("window.listener.onerror({error: '\(reason)'})") }
+
+    func run(_ script: String) { web?.evaluateJavaScript(script, completionHandler: nil) }
+}
+
 final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDelegate {
     var window: NSWindow!
     var web: WKWebView!
     var server: Process?
+    let listener = Listener()
     var tries = 0
 
     func applicationDidFinishLaunching(_ note: Notification) {
         let settings = WKWebViewConfiguration()
-        // Speech recognition does not work in this view; Mac Dictation types into the box instead.
-        let hideMic = "document.head.insertAdjacentHTML('beforeend', '<style>#mic{display:none!important}</style>')"
+        settings.userContentController.add(listener, name: "mic")
         settings.userContentController.addUserScript(
-            WKUserScript(source: hideMic, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+            WKUserScript(source: speechBridge, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         web = WKWebView(frame: .zero, configuration: settings)
+        listener.web = web
         web.uiDelegate = self
         web.navigationDelegate = self
 

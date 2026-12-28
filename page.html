@@ -50,6 +50,8 @@
   form { display: flex; gap: 6px; padding: 5px; background: var(--higher); border-radius: 28px; }
   #text { flex: 1; min-width: 0; padding: 9px 14px; background: none; font-size: 16px; }
   form button { padding: 9px 14px; border-radius: 22px; font-weight: 700; }
+  #mic { flex: none; width: 42px; padding: 0; display: grid; place-items: center; }
+  #mic.listening { background: var(--green); color: #000; }
   #send { background: var(--green); color: #000; }
   /* While the agent works, Send turns into the app icon inside a spinning ring. */
   #send svg { display: none; width: 24px; height: 24px; }
@@ -129,7 +131,7 @@
     <p id="status" role="status"></p>
     <form id="form">
       <input id="text" placeholder="Ask..." autocomplete="off" enterkeyhint="send" aria-label="Message">
-      <button type="button" id="mic" hidden>Speak</button>
+      <button type="button" id="mic" aria-label="Speak" title="Speak" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a3.5 3.5 0 0 0-3.5 3.5v6a3.5 3.5 0 0 0 7 0v-6A3.5 3.5 0 0 0 12 2zM5 11h2a5 5 0 0 0 10 0h2a7 7 0 0 1-6 6.9V21h3v2H8v-2h3v-3.1A7 7 0 0 1 5 11z"/></svg></button>
       <button id="send" aria-label="Send"><span>Send</span><svg viewBox="232 244 560 580" aria-hidden="true">
         <g fill="#1ed760"><rect x="232" y="244" width="560" height="480" rx="190"/><path d="M300 604L262 802L460 704z"/></g>
         <g fill="#121212"><ellipse cx="417" cy="564" rx="65" ry="52"/><ellipse cx="625" cy="526" rx="65" ry="52"/><path d="M444 354l246-45v217h-38V420l-170 31v113h-38z"/></g>
@@ -514,6 +516,11 @@ $("ideas").addEventListener("click", event => {
   $("form").requestSubmit();
 });
 
+function showMic(listening) {
+  $("mic").classList.toggle("listening", listening);
+  $("mic").setAttribute("aria-label", listening ? "Stop listening" : "Speak");
+}
+
 // Voice input, where the browser supports it. The browser may send audio to its own speech service.
 // Errors go in #voice, because the refresh loop rewrites #status.
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -522,7 +529,7 @@ if (Recognition && !navigator.standalone) {
   const recognition = new Recognition();
   recognition.interimResults = true;  // show words as they are heard
   const problems = {
-    "not-allowed": "Microphone or speech access is blocked for this page. Allow it in your browser and Mac privacy settings.",
+    "not-allowed": "Microphone or speech access is blocked for this page. Allow it in System Settings > Privacy & Security, under Microphone and Speech Recognition.",
     "service-not-allowed": "Speech recognition is off. Turn on Dictation in System Settings > Keyboard.",
     "audio-capture": "No microphone was found.",
     "network": "The speech service could not be reached.",
@@ -537,7 +544,7 @@ if (Recognition && !navigator.standalone) {
     listening = true;
     heard = "";
     $("voice").textContent = "";
-    $("mic").textContent = "Stop";
+    showMic(true);
     stopAfter(8000);
   };
   recognition.onresult = event => {
@@ -550,15 +557,22 @@ if (Recognition && !navigator.standalone) {
     // Safari does not always send onend after an error.
     clearTimeout(timer);
     listening = false;
-    $("mic").textContent = "Speak";
+    showMic(false);
   };
   recognition.onend = () => {
     clearTimeout(timer);
     listening = false;
-    $("mic").textContent = "Speak";
+    showMic(false);
     if (heard.trim()) $("form").requestSubmit();
     else if (!$("voice").textContent)
       $("voice").textContent = "I heard nothing. Check the microphone, or type your request.";
+  };
+} else {
+  // Here the keyboard does the listening, so the button leads you to it.
+  $("mic").hidden = false;
+  $("mic").onclick = () => {
+    $("text").focus();
+    $("voice").textContent = "Tap the microphone on your keyboard to speak.";
   };
 }
 // Ask less often than the chat, and not at all while the page is hidden.
