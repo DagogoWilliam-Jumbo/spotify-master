@@ -75,8 +75,9 @@ TOOLS = [
     tool("copy_liked_songs", "Copy all Liked Songs into a new private playlist.", name=TEXT),
     tool("sync_liked_songs", "Add new Liked Songs to the playlist with this name.", optional={"name": TEXT}),
     tool("check_unavailable", "Find and record liked songs that are unplayable."),
-    tool("save_to_library", "Save tracks or albums, or follow artists.", uris=URIS),
-    tool("remove_from_library", "Unsave tracks or albums, or unfollow artists.", uris=URIS),
+    tool("delete_playlist", "Delete one of the user's playlists.", playlist=PLAYLIST),
+    tool("save_to_library", "Like songs, save albums or follow artists.", uris=URIS),
+    tool("remove_from_library", "Unlike songs, remove saved albums or unfollow artists.", uris=URIS),
     tool("top_items", "The user's most played.",
          optional={"kind": {"type": "string", "enum": ["tracks", "artists"]},
                    "time_range": {"type": "string", "enum": ["short_term", "medium_term", "long_term"]}}),
@@ -113,8 +114,11 @@ def system_prompt():
     return SYSTEM + "\n\nSaved preferences:\n" + "\n".join(f"- {n}" for n in notes)
 
 
-def removal_question(name, args):
+def removal_question(name, args, spotify=None):
     """The question to ask before a removal, or None for everything else."""
+    if name == "delete_playlist":
+        # Ask Spotify for the name, so the question names what will really be deleted.
+        return f"Delete the playlist '{spotify.playlist_name(args['playlist'])}'?"
     if name == "remove_tracks":
         return f"Remove {len(args['uris'])} track(s) from {args['playlist']}?"
     if name == "remove_from_library":
@@ -131,7 +135,7 @@ def run_tool(spotify, block, confirm):
     try:
         if block.name not in TOOL_NAMES:
             raise ValueError(f"Unknown tool: {block.name}")
-        question = removal_question(block.name, block.input)
+        question = removal_question(block.name, block.input, spotify)
         if question and not confirm(question):
             result["content"] = "The user declined this action."
             return result

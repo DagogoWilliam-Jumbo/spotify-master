@@ -215,6 +215,18 @@ class Tests(unittest.TestCase):
                                           {"role": "assistant", "content": "Paused."}])
         self.assertEqual([e["text"] for e in web.Session(again).log], ["pause", "Paused."])
 
+    def test_deleting_a_playlist_asks_by_name_first(self):
+        spotify = FakeSpotify([])
+        spotify.request = mock.Mock(return_value={"name": "Gym"})
+        block = SimpleNamespace(id="1", name="delete_playlist", input={"playlist": "abc"})
+        asked = []
+        result = agent.run_tool(spotify, block, lambda q: asked.append(q) or False)
+        self.assertEqual(asked, ["Delete the playlist 'Gym'?"])
+        self.assertIn("declined", result["content"])
+        spotify.request.assert_called_once_with("GET", "/playlists/abc")
+        agent.run_tool(spotify, block, lambda q: True)
+        spotify.request.assert_called_with("DELETE", "/me/library", {"uris": "spotify:playlist:abc"})
+
     def test_nightly_job(self):
         job = routines.job()
         self.assertEqual(job["ProgramArguments"][-1], "run")

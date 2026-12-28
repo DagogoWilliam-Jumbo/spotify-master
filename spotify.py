@@ -377,6 +377,14 @@ class Spotify:
         self.request("PUT", f"/playlists/{playlist_id(playlist)}", body=body)
         return {"ok": True}
 
+    def playlist_name(self, playlist):
+        return self.request("GET", f"/playlists/{playlist_id(playlist)}")["name"]
+
+    def delete_playlist(self, playlist):
+        """Take a playlist out of the user's library, which is how Spotify deletes one."""
+        self._library("DELETE", [f"spotify:playlist:{playlist_id(playlist)}"])
+        return {"deleted": True}
+
     def move_tracks(self, playlist, range_start, insert_before, range_length=1):
         body = {
             "range_start": range_start,
