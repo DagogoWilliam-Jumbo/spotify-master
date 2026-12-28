@@ -13,6 +13,7 @@ from pathlib import Path
 import anthropic
 
 from agent import Chat, connect_spotify
+from spotify import SpotifyError
 
 PORT = 8765
 PAGE = Path(__file__).with_name("page.html")
@@ -83,6 +84,28 @@ def tailscale_name():
     return ""
 
 
+BUTTONS = {"play": "play", "pause": "pause", "next": "skip_next", "previous": "skip_previous"}
+
+
+def press(spotify, button):
+    """Run a playback button directly, without Claude. Returns a problem to show, or ""."""
+    action = getattr(spotify, BUTTONS[button])
+    try:
+        try:
+            action()
+        except SpotifyError as error:
+            if "NO_ACTIVE_DEVICE" not in str(error):
+                raise
+            # Nothing is playing anywhere yet, so use the first device that is open.
+            devices = [d for d in spotify.devices() if d.get("id")]
+            if not devices:
+                return "Open Spotify on your phone or Mac, then try again."
+            action(device_id=devices[0]["id"])
+    except SpotifyError as error:
+        return str(error)[:200]
+    return ""
+
+
 def make_server(session, port=PORT, phone_host=""):
     token = secrets.token_urlsafe(24)
 
@@ -116,6 +139,11 @@ def make_server(session, port=PORT, phone_host=""):
                 self._send(200, PAGE.read_text().replace("__TOKEN__", token), "text/html")
             elif self.path == "/state" and self._trusted():
                 self._send(200, json.dumps(session.state()))
+            elif self.path == "/playing" and self._trusted():
+                try:
+                    self._send(200, json.dumps(session.chat.spotify.now_playing()))
+                except SpotifyError:
+                    self._send(502, "{}")
             else:
                 self._send(403, "{}")
 
@@ -132,6 +160,9 @@ def make_server(session, port=PORT, phone_host=""):
                     if not text:
                         raise ValueError("empty")
                     return self._send(202 if session.start(text) else 409, "{}")
+                if self.path == "/player":
+                    problem = press(session.chat.spotify, body["button"])
+                    return self._send(200, json.dumps({"problem": problem}))
                 if self.path == "/confirm":
                     session.decide(body["id"], body["yes"])
                     return self._send(200, "{}")

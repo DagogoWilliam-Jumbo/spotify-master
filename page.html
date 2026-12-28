@@ -60,6 +60,15 @@
   }
 
   footer { padding: 8px 16px calc(12px + env(safe-area-inset-bottom)); }
+  #player { text-align: center; margin-bottom: 10px; }
+  #track { margin: 0 8px 6px; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #controls { display: flex; justify-content: center; align-items: center; gap: 28px; }
+  #controls button { width: 48px; height: 48px; padding: 0; border-radius: 50%; display: grid; place-items: center; background: none; color: var(--paper); }
+  #controls #toggle { width: 60px; height: 60px; background: var(--paper); color: var(--sleeve); }
+  #controls button:disabled { opacity: .45; }
+  #controls svg { width: 26px; height: 26px; fill: currentColor; }
+  #toggle .pause, .playing #toggle .play { display: none; }
+  .playing #toggle .pause { display: block; }
   #status, #voice { margin: 0 4px 8px; font-size: 15px; color: var(--soft); }
   #status:empty, #voice:empty { display: none; }
   #voice { color: var(--label); }
@@ -103,6 +112,21 @@
 <footer>
   <p id="status" role="status"></p>
   <p id="voice" role="status"></p>
+  <div id="player">
+    <p id="track">Checking what's playing...</p>
+    <div id="controls">
+      <button type="button" data-button="previous" aria-label="Previous song">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2.5v14H6zM20 5v14L9.5 12z"/></svg>
+      </button>
+      <button type="button" id="toggle" data-button="play" aria-label="Play">
+        <svg class="play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l12 7-12 7z"/></svg>
+        <svg class="pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>
+      </button>
+      <button type="button" data-button="next" aria-label="Next song">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 5H18v14h-2.5zM4 5l10.5 7L4 19z"/></svg>
+      </button>
+    </div>
+  </div>
   <form id="form">
     <input id="text" placeholder="Ask..." autocomplete="off" enterkeyhint="send" aria-label="Message">
     <button type="button" id="mic" hidden>Speak</button>
@@ -178,6 +202,52 @@ $("form").addEventListener("submit", async event => {
   if (response.ok) $("text").value = "";
 });
 
+function showPlaying(playing) {
+  document.body.classList.toggle("playing", playing);
+  $("toggle").dataset.button = playing ? "pause" : "play";
+  $("toggle").setAttribute("aria-label", playing ? "Pause" : "Play");
+}
+
+async function checkPlaying() {
+  try {
+    const response = await call("/playing");
+    if (!response.ok) throw new Error();
+    const now = await response.json();
+    showPlaying(Boolean(now.playing));
+    $("track").textContent = now.track
+      ? now.track.name + " - " + now.track.artists.join(", ")
+      : "Nothing playing";
+  } catch (error) {
+    $("track").textContent = "Can't see what's playing";
+  }
+}
+
+// Ask less often than the chat, and not at all while the page is hidden.
+async function watchPlaying() {
+  if (!document.hidden) await checkPlaying();
+  setTimeout(watchPlaying, 5000);
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checkPlaying(); });
+
+$("controls").addEventListener("click", async event => {
+  const button = event.target.closest("button");
+  if (!button) return;
+  const name = button.dataset.button;
+  button.disabled = true;
+  try {
+    const response = await call("/player", {button: name});
+    const {problem} = await response.json();
+    $("voice").textContent = response.ok ? problem : "That button did not work.";
+    if (response.ok && !problem) {
+      if (name === "play" || name === "pause") showPlaying(name === "play");
+      setTimeout(checkPlaying, 900);  // Spotify takes a moment to catch up
+    }
+  } catch (error) {
+    $("voice").textContent = stopped;
+  }
+  button.disabled = false;
+});
+
 $("ideas").addEventListener("click", event => {
   if (event.target.tagName !== "BUTTON") return;
   $("text").value = event.target.textContent;
@@ -232,5 +302,6 @@ if (Recognition && !navigator.standalone) {
   };
 }
 loop();
+watchPlaying();
 </script>
 </html>

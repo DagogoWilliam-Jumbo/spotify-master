@@ -170,6 +170,19 @@ class Tests(unittest.TestCase):
         self.assertEqual(status(phone), 403)
         self.assertEqual(status({**phone, "Tailscale-User-Login": "me"}), 200)
 
+    def test_buttons_fall_back_to_an_open_device(self):
+        def pause(device_id=""):
+            if not device_id:
+                raise spotify_module.SpotifyError("404 NO_ACTIVE_DEVICE")
+            used.append(device_id)
+
+        used = []
+        speaker = NS(pause=pause, devices=lambda: [{"id": "d1"}])
+        self.assertEqual(web.press(speaker, "pause"), "")
+        self.assertEqual(used, ["d1"])
+        speaker.devices = lambda: []
+        self.assertIn("Open Spotify", web.press(speaker, "pause"))
+
     def test_nightly_job(self):
         job = routines.job()
         self.assertEqual(job["ProgramArguments"][-1], "run")
