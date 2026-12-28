@@ -84,15 +84,22 @@ def tailscale_name():
     return ""
 
 
-BUTTONS = {"play": "play", "pause": "pause", "next": "skip_next", "previous": "skip_previous"}
+BUTTONS = {
+    "play": ("play", {}),
+    "pause": ("pause", {}),
+    "next": ("skip_next", {}),
+    "previous": ("skip_previous", {}),
+    **{f"repeat-{mode}": ("set_repeat", {"mode": mode}) for mode in ("off", "context", "track")},
+}
 
 
 def press(spotify, button):
     """Run a playback button directly, without Claude. Returns a problem to show, or ""."""
-    action = getattr(spotify, BUTTONS[button])
+    name, settings = BUTTONS[button]
+    action = getattr(spotify, name)
     try:
         try:
-            action()
+            action(**settings)
         except SpotifyError as error:
             if "NO_ACTIVE_DEVICE" not in str(error):
                 raise
@@ -100,7 +107,7 @@ def press(spotify, button):
             devices = [d for d in spotify.devices() if d.get("id")]
             if not devices:
                 return "Open Spotify on your phone or Mac, then try again."
-            action(device_id=devices[0]["id"])
+            action(**settings, device_id=devices[0]["id"])
     except SpotifyError as error:
         return str(error)[:200]
     return ""

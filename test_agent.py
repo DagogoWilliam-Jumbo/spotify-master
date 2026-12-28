@@ -183,6 +183,11 @@ class Tests(unittest.TestCase):
         speaker.devices = lambda: []
         self.assertIn("Open Spotify", web.press(speaker, "pause"))
 
+    def test_repeat_button_sends_the_mode(self):
+        spotify = FakeSpotify([])
+        self.assertEqual(web.press(spotify, "repeat-track"), "")
+        self.assertEqual(spotify.calls[0][1], "/me/player/repeat")
+
     def test_nightly_job(self):
         job = routines.job()
         self.assertEqual(job["ProgramArguments"][-1], "run")

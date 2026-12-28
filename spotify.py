@@ -289,6 +289,7 @@ class Spotify:
             "playing": state.get("is_playing"),
             "track": describe(state["item"]),
             "device": state.get("device", {}).get("name"),
+            "repeat": state.get("repeat_state", "off"),
         }
 
     def play(self, uris=None, context_uri="", device_id=""):
@@ -318,6 +319,11 @@ class Spotify:
 
     def set_shuffle(self, on, device_id=""):
         return self._player("PUT", "/shuffle", device_id, state="true" if on else "false")
+
+    def set_repeat(self, mode, device_id=""):
+        if mode not in ("off", "context", "track"):
+            raise ValueError("mode must be off, context or track")
+        return self._player("PUT", "/repeat", device_id, state=mode)
 
     def switch_device(self, device_id):
         return self._player("PUT", "", body={"device_ids": [device_id]})

@@ -55,6 +55,8 @@ TOOLS = [
     tool("queue", "Add one track to the queue.", uri=TEXT, optional=DEVICE),
     tool("set_volume", "Set volume from 0 to 100.", percent=NUMBER, optional=DEVICE),
     tool("set_shuffle", "Turn shuffle on or off.", on=FLAG, optional=DEVICE),
+    tool("set_repeat", "Repeat: off, context (the album or playlist) or track (this song).",
+         mode={"type": "string", "enum": ["off", "context", "track"]}, optional=DEVICE),
     tool("switch_device", "Move playback to a device.", device_id=TEXT),
     tool("list_playlists", "List the user's playlists."),
     tool("playlist_tracks", "List a playlist's tracks.", playlist=PLAYLIST),

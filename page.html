@@ -62,11 +62,17 @@
   footer { padding: 8px 16px calc(12px + env(safe-area-inset-bottom)); }
   #player { text-align: center; margin-bottom: 10px; }
   #track { margin: 0 8px 6px; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #controls { display: flex; justify-content: center; align-items: center; gap: 28px; }
+  #controls { display: flex; justify-content: center; align-items: center; gap: 22px; }
   #controls button { width: 48px; height: 48px; padding: 0; border-radius: 50%; display: grid; place-items: center; background: none; color: var(--paper); }
   #controls #toggle { width: 60px; height: 60px; background: var(--paper); color: var(--sleeve); }
   #controls button:disabled { opacity: .45; }
   #controls svg { width: 26px; height: 26px; fill: currentColor; }
+  .spacer { width: 48px; }  /* keeps play in the middle, opposite the repeat button */
+  #controls #repeat { position: relative; color: var(--soft); }
+  #controls #repeat.on { color: var(--label); }
+  #repeat.on::after { content: ""; position: absolute; bottom: 4px; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+  #repeat .one { display: none; }
+  #repeat.one-song .one { display: block; }
   #toggle .pause, .playing #toggle .play { display: none; }
   .playing #toggle .pause { display: block; }
   #status, #voice { margin: 0 4px 8px; font-size: 15px; color: var(--soft); }
@@ -114,6 +120,7 @@
   <div id="player">
     <p id="track">Checking what's playing...</p>
     <div id="controls">
+      <span class="spacer" aria-hidden="true"></span>
       <button type="button" data-button="previous" aria-label="Previous song">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2.5v14H6zM20 5v14L9.5 12z"/></svg>
       </button>
@@ -123,6 +130,12 @@
       </button>
       <button type="button" data-button="next" aria-label="Next song">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 5H18v14h-2.5zM4 5l10.5 7L4 19z"/></svg>
+      </button>
+      <button type="button" id="repeat" data-button="repeat-context" aria-label="Repeat is off">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M7 7h10v3l4-4-4-4v3H5v6h2zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2z"/>
+          <path class="one" d="M13 15.5V9h-1l-2 1v1.3h1.4v4.2z"/>
+        </svg>
       </button>
     </div>
   </div>
@@ -207,12 +220,26 @@ function showPlaying(playing) {
   $("toggle").setAttribute("aria-label", playing ? "Pause" : "Play");
 }
 
+// Each tap moves on: off, everything, this song, off.
+function showRepeat(mode) {
+  const [next, label] = {
+    off: ["context", "Repeat is off"],
+    context: ["track", "Repeating all"],
+    track: ["off", "Repeating this song"],
+  }[mode];
+  $("repeat").dataset.button = "repeat-" + next;
+  $("repeat").setAttribute("aria-label", label);
+  $("repeat").classList.toggle("on", mode !== "off");
+  $("repeat").classList.toggle("one-song", mode === "track");
+}
+
 async function checkPlaying() {
   try {
     const response = await call("/playing");
     if (!response.ok) throw new Error();
     const now = await response.json();
     showPlaying(Boolean(now.playing));
+    showRepeat(now.repeat || "off");
     $("track").textContent = now.track
       ? now.track.name + " - " + now.track.artists.join(", ")
       : "Nothing playing";
@@ -239,6 +266,7 @@ $("controls").addEventListener("click", async event => {
     $("voice").textContent = response.ok ? problem : "That button did not work.";
     if (response.ok && !problem) {
       if (name === "play" || name === "pause") showPlaying(name === "play");
+      if (name.startsWith("repeat-")) showRepeat(name.slice(7));
       setTimeout(checkPlaying, 900);  // Spotify takes a moment to catch up
     }
   } catch (error) {
