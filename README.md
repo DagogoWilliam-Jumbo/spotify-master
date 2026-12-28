@@ -75,7 +75,7 @@ Your Mac does the work, so it must be on with the agent running.
 3. Restart the agent. Open the `https://...ts.net` address on the iPhone in Safari,
    then Share, Add to Home Screen. Use the keyboard microphone to speak.
 
-`tailscale serve --bg 8765 off` turns phone access off.
+`tailscale serve --https=443 off` turns phone access off.
 
 ## Test
 
