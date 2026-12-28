@@ -25,7 +25,7 @@
   h1, h2 { font-family: "Avenir Next Condensed", "Avenir Next", system-ui, sans-serif; margin: 0; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-  header { display: flex; align-items: center; gap: 12px; padding: 14px 20px; }
+  header { display: flex; align-items: center; gap: 12px; padding: 14px 20px; min-height: 72px; }
   h1 { font-size: 22px; font-weight: 700; }
 
   .record {
@@ -35,8 +35,8 @@
       conic-gradient(from 20deg, transparent 0 8%, #ffffff30 13%, transparent 19% 58%, #ffffff22 63%, transparent 69%),
       repeating-radial-gradient(circle, var(--vinyl) 0 2px, #221f30 2.5px 3px);
   }
-  header .record { width: 44px; visibility: hidden; }
-  .talking header .record { visibility: visible; }
+  header .record { width: 44px; display: none; }
+  .talking header .record { display: block; }
   .busy .record { animation: spin 1.8s linear infinite; }  /* 33 rpm */
   @keyframes spin { to { transform: rotate(1turn); } }
   @media (prefers-reduced-motion: reduce) { .busy .record { animation: none; } }
