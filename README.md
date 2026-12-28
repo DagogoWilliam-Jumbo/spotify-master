@@ -57,6 +57,11 @@ Your browser opens for Spotify sign-in the first time. The token is saved in
 Try `run` first. macOS may block a scheduled job from reading the Documents folder;
 check `routines.log` after the first night.
 
+## Memory
+
+The agent keeps your chats in `.chat.json` (ignored by git) and gives Claude the last 20 exchanges.
+Delete that file and restart to start over. Lasting preferences are separate: ask it to remember or forget them.
+
 ## Mac app
 
 ```bash

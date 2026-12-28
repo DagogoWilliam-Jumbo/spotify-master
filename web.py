@@ -12,7 +12,7 @@ from pathlib import Path
 
 import anthropic
 
-from agent import Chat, connect_spotify
+from agent import CHAT_FILE, Chat, connect_spotify
 from spotify import SpotifyError
 
 PORT = 8765
@@ -26,7 +26,11 @@ class Session:
     def __init__(self, chat):
         self.chat = chat
         self.lock = threading.Lock()
-        self.log = []
+        self.log = [
+            {"who": who, "text": text}
+            for exchange in getattr(chat, "history", [])
+            for who, text in zip(("You", "Agent"), exchange)
+        ]
         self.busy = False
         self.question = None
         self.decision = False
@@ -220,7 +224,7 @@ def make_server(session, port=PORT, phone_host=""):
 def main():
     spotify = connect_spotify()
     phone = tailscale_name()
-    server = make_server(Session(Chat(anthropic.Anthropic(), spotify)), phone_host=phone)
+    server = make_server(Session(Chat(anthropic.Anthropic(), spotify, CHAT_FILE)), phone_host=phone)
     url = f"http://127.0.0.1:{PORT}"
     print(f"Chat page: {url}  (Ctrl+C to stop)")
     if phone:

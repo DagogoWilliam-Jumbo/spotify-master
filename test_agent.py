@@ -206,6 +206,15 @@ class Tests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 web.press(spotify, button, value)
 
+    def test_chats_survive_a_restart(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(agent, "answer", return_value="Paused."):
+            saved = Path(folder, "chat.json")
+            agent.Chat(None, None, saved).send("pause")
+            again = agent.Chat(None, None, saved)
+        self.assertEqual(again.messages, [{"role": "user", "content": "pause"},
+                                          {"role": "assistant", "content": "Paused."}])
+        self.assertEqual([e["text"] for e in web.Session(again).log], ["pause", "Paused."])
+
     def test_nightly_job(self):
         job = routines.job()
         self.assertEqual(job["ProgramArguments"][-1], "run")
