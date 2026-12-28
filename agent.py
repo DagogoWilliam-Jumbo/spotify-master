@@ -60,8 +60,8 @@ TOOLS = [
     tool("get_queue", "The current song and what plays next (up to 20)."),
     tool("arrange_queue",
          "Reorder or remove upcoming songs: give every track that should play next, in order. "
-         "Read get_queue first. The current song carries on. This replaces the playlist or album "
-         "being played, and songs the user queued by hand may still play first: check the result.",
+         "Read get_queue first. The current song is not interrupted: the new order starts when "
+         "it ends, and replaces the playlist or album. Songs queued by hand may still play first.",
          uris=URIS, optional=DEVICE),
     tool("set_volume", "Set volume from 0 to 100.", percent=NUMBER, optional=DEVICE),
     tool("set_shuffle", "Turn shuffle on or off.", on=FLAG, optional=DEVICE),

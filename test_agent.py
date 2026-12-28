@@ -227,29 +227,33 @@ class Tests(unittest.TestCase):
         agent.run_tool(spotify, block, lambda q: True)
         spotify.request.assert_called_with("DELETE", "/me/library", {"uris": "spotify:playlist:abc"})
 
-    def test_arranging_the_queue_keeps_the_current_song(self):
+    def test_new_order_waits_for_the_song_to_end(self):
         spotify = FakeSpotify([])
-        state = {"item": {"uri": "spotify:track:now"}, "progress_ms": 5000, "is_playing": False, "shuffle_state": True}
-        spotify.request = mock.Mock(side_effect=lambda method, path, *a: state if path == "/me/player" else {})
-        with mock.patch("time.sleep"):
-            result = spotify.arrange_queue(["spotify:track:b", "spotify:track:a"])
-        sent = [(c.args[0], c.args[1], c.args[3] if len(c.args) > 3 else None) for c in spotify.request.call_args_list]
-        self.assertIn(("PUT", "/me/player/play", {"uris": ["spotify:track:now", "spotify:track:b", "spotify:track:a"],
-                                                  "position_ms": 5000}), sent)
-        self.assertIn("/me/player/pause", [path for _, path, _ in sent])  # it was paused, so it stays paused
-        self.assertTrue(result["shuffle_turned_off"])
-
-    def test_dragged_order_is_saved_and_checked(self):
-        spotify = FakeSpotify([])
+        state = {"item": {"uri": "spotify:track:now", "duration_ms": 200000}, "progress_ms": 5000,
+                 "is_playing": True, "shuffle_state": False}
+        queue = {"queue": [{"uri": "spotify:track:a", "name": "A"}, {"uri": "spotify:track:b", "name": "B"}]}
+        spotify.request = mock.Mock(side_effect=lambda method, path, *a: state if path == "/me/player" else queue)
         wanted = ["spotify:track:b", "spotify:track:a"]
-        answer = {"next": [{"uri": u} for u in wanted], "shuffle_turned_off": False}
-        spotify.arrange_queue = mock.Mock(return_value=answer)
-        self.assertEqual(web.press(spotify, "arrange", wanted), "")
-        spotify.arrange_queue.assert_called_once_with(uris=wanted)
-        answer["next"].reverse()
-        self.assertIn("queued by hand", web.press(spotify, "arrange", wanted))
+        played = lambda: [c for c in spotify.request.call_args_list if c.args[1] == "/me/player/play"]
+        with mock.patch("threading.Thread"):
+            self.assertEqual(web.press(spotify, "arrange", wanted), "Your new order starts when this song ends.")
+        pending = spotify._pending
+        self.assertEqual([s["name"] for s in spotify.get_queue()["next"]], ["B", "A"])
+        self.assertEqual(spotify._check_pending(pending), 3)
+        self.assertEqual(played(), [])  # the current song is left alone
+        state["progress_ms"] = 199000
+        self.assertIsNone(spotify._check_pending(pending))
+        self.assertEqual(played()[0].args[3], {"uris": wanted})
         with self.assertRaises(ValueError):
             web.press(spotify, "arrange", ["http://x"])
+
+    def test_waiting_order_is_dropped_if_you_play_something_else(self):
+        spotify = FakeSpotify([])
+        spotify.request = mock.Mock(return_value={"item": {"uri": "spotify:track:other"}})
+        pending = spotify._pending = {"after": "spotify:track:now", "then": "spotify:track:a", "uris": [], "device": ""}
+        self.assertIsNone(spotify._check_pending(pending))
+        self.assertIsNone(spotify._pending)
+        spotify.request.assert_called_once()
 
     def test_nightly_job(self):
         job = routines.job()

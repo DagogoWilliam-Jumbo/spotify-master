@@ -136,13 +136,8 @@ def press(spotify, button, value=None):
             result = action(**settings, device_id=devices[0]["id"])
     except SpotifyError as error:
         return str(error)[:200]
-    if button == "arrange":
-        # Spotify plays hand-queued songs first and lets no app move them.
-        got = [song["uri"] for song in result["next"]]
-        if got[:len(value)] != value[:len(got)]:
-            return "Songs you queued by hand stay first, so that order could not be fully set."
-        if result["shuffle_turned_off"]:
-            return "Shuffle turned off to keep your order."
+    if button == "arrange" and result["starts"] != "now":
+        return "Your new order starts when this song ends."
     if button in ("like", "unlike"):
         spotify.__dict__.setdefault("_liked", {})[value] = button == "like"
     return ""

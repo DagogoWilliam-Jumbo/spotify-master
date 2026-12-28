@@ -6,6 +6,7 @@ import json
 import os
 import secrets
 import ssl
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -339,12 +340,17 @@ class Spotify:
             body["uris"] = uris
         elif context_uri:
             body["context_uri"] = context_uri
-        return self._player("PUT", "/play", device_id, body or None)
+        result = self._player("PUT", "/play", device_id, body or None)
+        if body:  # choosing something else drops a new order that was still waiting
+            self._pending = None
+        return result
 
     def pause(self, device_id=""):
         return self._player("PUT", "/pause", device_id)
 
     def skip_next(self, device_id=""):
+        if self._pending:  # skipping goes straight to the new order
+            return self._start_pending(self._pending, device_id)
         return self._player("POST", "/next", device_id)
 
     def skip_previous(self, device_id=""):
@@ -356,37 +362,87 @@ class Spotify:
             self._player("POST", "/queue", device_id, uri=uri)
         return {"queued": len(uris)}
 
+    # The queue. Spotify cannot move or remove queued songs, and replacing the list
+    # restarts the current song, so a new order waits here until that song ends.
+    _pending = None
+
+    def _queue(self):
+        found = self.request("GET", "/me/player/queue")
+        return found.get("currently_playing"), found.get("queue", [])
+
     def get_queue(self, art=False):
         """The current song and what is next. Pictures are only for the page."""
-        found = self.request("GET", "/me/player/queue")
-        current = found.get("currently_playing")
-        return {
-            "now": describe(current) if current else None,
-            "next": [
-                {**describe(item), "art": cover(item)} if art else describe(item)
-                for item in found.get("queue", [])
-            ],
-        }
+        current, upcoming = self._queue()
+        pending = self._pending
+        songs = pending["songs"] if pending else [{**describe(i), "art": cover(i)} for i in upcoming]
+        if not art:
+            songs = [{key: value for key, value in song.items() if key != "art"} for song in songs]
+        return {"now": describe(current) if current else None, "next": songs}
 
     def arrange_queue(self, uris, device_id=""):
-        """Make these the songs that play next, in this order.
-
-        Spotify cannot move or remove queued songs, so this restarts the current song
-        where it was with the new list behind it. Songs queued by hand stay queued.
-        """
+        """Make these the songs that play next, once the current song ends."""
         state = self.request("GET", "/me/player")
         current = (state.get("item") or {}).get("uri")
-        body = {"uris": ([current] if current else []) + list(uris)[:99]}
-        if current:
-            body["position_ms"] = state.get("progress_ms") or 0
-        shuffled = bool(state.get("shuffle_state"))
-        if shuffled:  # shuffle would undo the order
-            self.set_shuffle(False, device_id)
-        self._player("PUT", "/play", device_id, body)
-        if current and not state.get("is_playing"):
-            self.pause(device_id)
-        time.sleep(1)  # Spotify takes a moment to report the new queue
-        return {**self.get_queue(), "shuffle_turned_off": shuffled}
+        uris = list(uris)[:100]
+        if not current:
+            self.play(uris, device_id=device_id)
+            return {"starts": "now"}
+        upcoming = self._queue()[1]
+        known = {item["uri"]: item for item in upcoming}
+        if self._pending:
+            known.update({song["uri"]: song for song in self._pending["songs"]})
+        songs = []
+        for uri in uris:
+            item = known.get(uri) or self.request("GET", f"/tracks/{uri.split(':')[-1]}")
+            songs.append({**describe(item), "art": item["art"] if "art" in item else cover(item)})
+        self._pending = {
+            "uris": uris,
+            "songs": songs,
+            "after": current,
+            "then": upcoming[0]["uri"] if upcoming else None,  # what Spotify would play next
+            "device": device_id,
+        }
+        threading.Thread(target=self._watch, args=(self._pending,), daemon=True).start()
+        return {
+            "starts": "when the current song ends",
+            "shuffle_will_turn_off": bool(state.get("shuffle_state")),
+        }
+
+    def _start_pending(self, pending, device_id=""):
+        device_id = device_id or pending["device"]
+        if self.request("GET", "/me/player").get("shuffle_state"):
+            self.set_shuffle(False, device_id)  # shuffle would undo the order
+        return self.play(pending["uris"], device_id=device_id)
+
+    def _check_pending(self, pending):
+        """Start a waiting order if it is time. Returns seconds to wait, or None when done."""
+        if self._pending is not pending:
+            return None
+        state = self.request("GET", "/me/player")
+        item = state.get("item")
+        if not item:
+            return 3
+        if item["uri"] != pending["after"]:
+            if item["uri"] == pending["then"]:  # the song ended or was skipped
+                self._start_pending(pending)
+            else:  # you chose something else, so leave it alone
+                self._pending = None
+            return None
+        left = (item.get("duration_ms", 0) - (state.get("progress_ms") or 0)) / 1000
+        if state.get("is_playing") and state.get("repeat_state") != "track" and left <= 1.5:
+            self._start_pending(pending)
+            return None
+        return max(0.5, min(3, left - 1))
+
+    def _watch(self, pending):
+        while True:
+            try:
+                wait = self._check_pending(pending)
+            except SpotifyError:
+                wait = 5
+            if wait is None:
+                return
+            time.sleep(wait)
 
     def set_volume(self, percent, device_id=""):
         percent = max(0, min(100, int(percent)))
