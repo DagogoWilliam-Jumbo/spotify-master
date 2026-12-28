@@ -350,8 +350,39 @@ class Spotify:
     def skip_previous(self, device_id=""):
         return self._player("POST", "/previous", device_id)
 
-    def queue(self, uri, device_id=""):
-        return self._player("POST", "/queue", device_id, uri=uri)
+    def queue(self, uris, device_id=""):
+        """Add songs to the queue, one at a time so they keep their order."""
+        for uri in uris:
+            self._player("POST", "/queue", device_id, uri=uri)
+        return {"queued": len(uris)}
+
+    def get_queue(self):
+        found = self.request("GET", "/me/player/queue")
+        current = found.get("currently_playing")
+        return {
+            "now": describe(current) if current else None,
+            "next": [describe(item) for item in found.get("queue", [])],
+        }
+
+    def arrange_queue(self, uris, device_id=""):
+        """Make these the songs that play next, in this order.
+
+        Spotify cannot move or remove queued songs, so this restarts the current song
+        where it was with the new list behind it. Songs queued by hand stay queued.
+        """
+        state = self.request("GET", "/me/player")
+        current = (state.get("item") or {}).get("uri")
+        body = {"uris": ([current] if current else []) + list(uris)[:99]}
+        if current:
+            body["position_ms"] = state.get("progress_ms") or 0
+        shuffled = bool(state.get("shuffle_state"))
+        if shuffled:  # shuffle would undo the order
+            self.set_shuffle(False, device_id)
+        self._player("PUT", "/play", device_id, body)
+        if current and not state.get("is_playing"):
+            self.pause(device_id)
+        time.sleep(1)  # Spotify takes a moment to report the new queue
+        return {**self.get_queue(), "shuffle_turned_off": shuffled}
 
     def set_volume(self, percent, device_id=""):
         percent = max(0, min(100, int(percent)))

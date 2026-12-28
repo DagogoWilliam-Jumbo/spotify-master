@@ -56,7 +56,13 @@ TOOLS = [
     tool("pause", "Pause playback.", optional=DEVICE),
     tool("skip_next", "Skip to the next track.", optional=DEVICE),
     tool("skip_previous", "Go back a track.", optional=DEVICE),
-    tool("queue", "Add one track to the queue.", uri=TEXT, optional=DEVICE),
+    tool("queue", "Add tracks to the queue, in the order given.", uris=URIS, optional=DEVICE),
+    tool("get_queue", "The current song and what plays next (up to 20)."),
+    tool("arrange_queue",
+         "Reorder or remove upcoming songs: give every track that should play next, in order. "
+         "Read get_queue first. The current song carries on. This replaces the playlist or album "
+         "being played, and songs the user queued by hand may still play first: check the result.",
+         uris=URIS, optional=DEVICE),
     tool("set_volume", "Set volume from 0 to 100.", percent=NUMBER, optional=DEVICE),
     tool("set_shuffle", "Turn shuffle on or off.", on=FLAG, optional=DEVICE),
     tool("set_repeat", "Repeat: off, context (the album or playlist) or track (this song).",

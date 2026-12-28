@@ -227,6 +227,18 @@ class Tests(unittest.TestCase):
         agent.run_tool(spotify, block, lambda q: True)
         spotify.request.assert_called_with("DELETE", "/me/library", {"uris": "spotify:playlist:abc"})
 
+    def test_arranging_the_queue_keeps_the_current_song(self):
+        spotify = FakeSpotify([])
+        state = {"item": {"uri": "spotify:track:now"}, "progress_ms": 5000, "is_playing": False, "shuffle_state": True}
+        spotify.request = mock.Mock(side_effect=lambda method, path, *a: state if path == "/me/player" else {})
+        with mock.patch("time.sleep"):
+            result = spotify.arrange_queue(["spotify:track:b", "spotify:track:a"])
+        sent = [(c.args[0], c.args[1], c.args[3] if len(c.args) > 3 else None) for c in spotify.request.call_args_list]
+        self.assertIn(("PUT", "/me/player/play", {"uris": ["spotify:track:now", "spotify:track:b", "spotify:track:a"],
+                                                  "position_ms": 5000}), sent)
+        self.assertIn("/me/player/pause", [path for _, path, _ in sent])  # it was paused, so it stays paused
+        self.assertTrue(result["shuffle_turned_off"])
+
     def test_nightly_job(self):
         job = routines.job()
         self.assertEqual(job["ProgramArguments"][-1], "run")
