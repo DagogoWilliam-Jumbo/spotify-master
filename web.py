@@ -2,6 +2,7 @@
 
 import json
 import secrets
+import sys
 import threading
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -129,7 +130,8 @@ def main():
     server = make_server(Session(Chat(anthropic.Anthropic(), spotify)))
     url = f"http://127.0.0.1:{PORT}"
     print(f"Chat page: {url}  (Ctrl+C to stop)")
-    webbrowser.open(url)
+    if "--no-browser" not in sys.argv:
+        webbrowser.open(url)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

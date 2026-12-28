@@ -57,6 +57,15 @@ Your browser opens for Spotify sign-in the first time. The token is saved in
 Try `run` first. macOS may block a scheduled job from reading the Documents folder;
 check `routines.log` after the first night.
 
+## Mac app
+
+```bash
+.venv/bin/python make_app.py
+```
+
+Creates "Spotify Agent" in your Applications folder (in your home folder). It needs Google Chrome.
+Quit it from the Dock to stop the agent.
+
 ## Test
 
 ```bash
