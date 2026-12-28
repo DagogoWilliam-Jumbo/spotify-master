@@ -188,6 +188,16 @@ class Tests(unittest.TestCase):
         self.assertEqual(web.press(spotify, "repeat-track"), "")
         self.assertEqual(spotify.calls[0][1], "/me/player/repeat")
 
+    def test_playing_source_is_named_and_looked_up_once(self):
+        spotify = FakeSpotify([])
+        spotify.request = mock.Mock(return_value={"name": "Gym"})
+        context = {"type": "playlist", "uri": "spotify:playlist:abc"}
+        self.assertEqual(spotify.playing_from(context), "Playlist: Gym")
+        self.assertEqual(spotify.playing_from(context), "Playlist: Gym")
+        spotify.request.assert_called_once_with("GET", "/playlists/abc")
+        self.assertEqual(spotify.playing_from({"type": "collection", "uri": "x"}), "Liked Songs")
+        self.assertEqual(spotify.playing_from(None), "")
+
     def test_nightly_job(self):
         job = routines.job()
         self.assertEqual(job["ProgramArguments"][-1], "run")

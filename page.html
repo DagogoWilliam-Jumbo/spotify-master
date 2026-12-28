@@ -61,7 +61,10 @@
 
   #player { background: var(--raised); border-radius: 14px; padding: 10px 12px 8px; margin-bottom: 8px; }
   #now { display: flex; align-items: center; gap: 12px; }
-  #thumb { width: 48px; flex: none; border-radius: 4px; }
+  #thumb { width: 64px; flex: none; border-radius: 4px; }
+  #source { margin: 0 0 8px; text-align: center; font-size: 12px; font-weight: 700; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #device { color: var(--green); font-size: 12px; }
+  #source:empty, #device:empty { display: none; }
   #now div { min-width: 0; flex: 1; }
   #now p { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #title { font-weight: 700; font-size: 15px; }
@@ -118,11 +121,13 @@
   <p id="status" role="status"></p>
   <p id="voice" role="status"></p>
   <div id="player">
+    <p id="source"></p>
     <div id="now">
       <img id="thumb" class="cover" alt="">
       <div>
         <p id="title">Checking what's playing...</p>
         <p id="artist"></p>
+        <p id="device"></p>
       </div>
     </div>
     <div id="controls">
@@ -239,9 +244,11 @@ function showRepeat(mode) {
   $("repeat").classList.toggle("one-song", mode === "track");
 }
 
-function showSong(title, artist, art) {
+function showSong(title, artist, art, source = "", device = "") {
   $("title").textContent = title;
   $("artist").textContent = artist;
+  $("source").textContent = source;
+  $("device").textContent = device;
   for (const image of [$("hero"), $("thumb")]) {
     if (!art) image.removeAttribute("src");
     else if (image.getAttribute("src") !== art) image.src = art;
@@ -262,7 +269,10 @@ async function checkPlaying() {
     showPlaying(Boolean(now.playing));
     showRepeat(now.repeat || "off");
     showSong(now.track ? now.track.name : "Nothing playing",
-             now.track ? now.track.artists.join(", ") : "", now.art);
+             now.track ? now.track.artists.join(", ") : "", now.art,
+             // With no playlist behind it (a single song or search), name the album.
+             now.source || (now.album ? "Album: " + now.album : ""),
+             now.device ? (now.playing ? "Playing on " : "Paused on ") + now.device : "");
   } catch (error) {
     showSong("Can't see what's playing", "", "");
   }

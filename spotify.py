@@ -291,7 +291,27 @@ class Spotify:
             "device": state.get("device", {}).get("name"),
             "repeat": state.get("repeat_state", "off"),
             "art": cover(state["item"]),
+            "album": state["item"].get("album", {}).get("name", ""),
+            "source": self.playing_from(state.get("context")),
         }
+
+    def playing_from(self, context):
+        """The playlist, album or artist the song is playing from, in words."""
+        if not context:
+            return ""
+        kind, uri = context.get("type"), context.get("uri", "")
+        if kind == "collection":
+            return "Liked Songs"
+        if kind not in ("playlist", "album", "artist"):
+            return ""
+        names = self.__dict__.setdefault("_source_names", {})
+        if uri not in names:  # the page asks every few seconds, so look each one up once
+            try:
+                found = self.request("GET", f"/{kind}s/{uri.split(':')[-1]}")
+                names[uri] = f"{kind.title()}: {found['name']}"
+            except (SpotifyError, KeyError):
+                names[uri] = kind.title()  # some of Spotify's own playlists can't be read
+        return names[uri]
 
     def play(self, uris=None, context_uri="", device_id=""):
         """Play the given tracks or album/playlist/artist; with neither, resume."""
