@@ -5,112 +5,111 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Spotify Agent">
-<meta name="theme-color" content="#2b2fa8">
+<meta name="theme-color" content="#121212">
 <title>Spotify agent</title>
 <style>
-  /* A record and its sleeve: cobalt card, black vinyl, marigold label. */
   :root {
-    --sleeve: #2b2fa8; --shade: #20237f; --paper: #f6f6ff; --soft: #c3c5f5;
-    --label: #ffc43d; --vinyl: #0c0a14;
+    --base: #121212; --raised: #1f1f1f; --higher: #2a2a2a;
+    --text: #fff; --soft: #b3b3b3; --green: #1ed760;
     color-scheme: dark;
   }
   * { box-sizing: border-box; }
-  html { background: var(--sleeve); }
+  html { background: var(--base); }
   body {
-    margin: 0 auto; max-width: 640px; height: 100vh; height: 100dvh;
+    margin: 0 auto; max-width: 560px; height: 100vh; height: 100dvh;
     display: flex; flex-direction: column;
     padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
-    color: var(--paper); font: 500 17px/1.45 "Avenir Next", system-ui, sans-serif;
+    color: var(--text); font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Helvetica Neue", system-ui, sans-serif;
   }
-  h1, h2 { font-family: "Avenir Next Condensed", "Avenir Next", system-ui, sans-serif; margin: 0; }
+  h1, h2 { margin: 0; letter-spacing: -0.02em; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  input, button { font: inherit; border: 0; }
+  button { cursor: pointer; color: var(--text); -webkit-tap-highlight-color: transparent; }
+  button:disabled { opacity: .45; cursor: default; }
+  button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 
-  header { display: flex; align-items: center; gap: 12px; padding: 14px 20px; min-height: 72px; }
-  h1 { font-size: 22px; font-weight: 700; }
+  header { padding: 16px 20px 8px; }
+  h1 { font-size: 24px; font-weight: 800; }
 
-  .record {
-    flex: none; border-radius: 50%; aspect-ratio: 1;
-    background:
-      radial-gradient(circle, var(--vinyl) 0 3%, var(--label) 3.5% 33%, transparent 34%),
-      conic-gradient(from 20deg, transparent 0 8%, #ffffff30 13%, transparent 19% 58%, #ffffff22 63%, transparent 69%),
-      repeating-radial-gradient(circle, var(--vinyl) 0 2px, #221f30 2.5px 3px);
-  }
-  header .record { width: 44px; display: none; }
-  .talking header .record { display: block; }
-  .busy .record { animation: spin 1.8s linear infinite; }  /* 33 rpm */
-  @keyframes spin { to { transform: rotate(1turn); } }
-  @media (prefers-reduced-motion: reduce) { .busy .record { animation: none; } }
+  main { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 20px; }
 
-  main { flex: 1; min-height: 0; overflow-y: auto; padding: 0 20px; }
-
-  #empty { min-height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 24px; padding: 16px 0; }
+  /* Before the first message: the cover of what's playing, then things to ask. */
+  #empty { min-height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 24px; }
   .talking #empty { display: none; }
-  #empty .record { width: min(62vw, 240px, 20vh); align-self: center; box-shadow: 0 24px 48px #0006; }
-  h2 { font-size: 40px; line-height: 1.05; font-weight: 800; }
-  #ideas { display: grid; }
-  #ideas button {
-    background: none; color: var(--paper); text-align: left; border-radius: 0;
-    border-top: 1px solid #ffffff2e; padding: 12px 0;
-  }
+  .cover { display: block; aspect-ratio: 1; object-fit: cover; background: var(--higher) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23777'%3E%3Cpath d='M9 4v11.2a3 3 0 1 0 1.5 2.6V8h7v5.2a3 3 0 1 0 1.5 2.6V4z'/%3E%3C/svg%3E") center / 40% no-repeat; }
+  .cover:not([src]) { color: transparent; }
+  #hero { width: min(70vw, 300px, 34vh); align-self: center; border-radius: 8px; box-shadow: 0 16px 48px #000a; }
+  #ideas { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  #ideas button { min-height: 60px; padding: 10px 12px; border-radius: 8px; background: var(--raised); text-align: left; font-size: 14px; font-weight: 700; line-height: 1.3; }
+  #ideas button:hover { background: var(--higher); }
 
-  #log p { margin: 0 0 18px; white-space: pre-wrap; overflow-wrap: anywhere; }
-  #log .you {
-    width: fit-content; max-width: 85%; margin-left: auto; padding: 9px 15px;
-    background: var(--label); color: var(--vinyl); border-radius: 20px 20px 4px 20px;
-  }
+  #log p { margin: 0 0 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  #log .you { width: fit-content; max-width: 85%; margin-left: auto; padding: 10px 14px; background: var(--higher); border-radius: 18px 18px 4px 18px; }
+  #log strong { color: var(--green); }
 
-  footer { padding: 8px 16px calc(12px + env(safe-area-inset-bottom)); }
-  #player { text-align: center; margin-bottom: 10px; }
-  #track { margin: 0 8px 6px; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #controls { display: flex; justify-content: center; align-items: center; gap: 22px; }
-  #controls button { flex: none; width: 48px; height: 48px; padding: 0; border-radius: 50%; display: grid; place-items: center; background: none; color: var(--paper); }
-  #controls #toggle { width: 60px; height: 60px; background: var(--paper); color: var(--sleeve); }
-  #controls button:disabled { opacity: .45; }
-  #controls svg { width: 26px; height: 26px; fill: currentColor; }
-  .spacer { flex: none; width: 48px; }  /* keeps play in the middle, opposite the repeat button */
+  footer { padding: 8px 12px calc(10px + env(safe-area-inset-bottom)); }
+  #status, #voice { margin: 0 8px 8px; font-size: 14px; color: var(--soft); }
+  #status:empty, #voice:empty { display: none; }
+  #voice { color: #ffa42b; }
+  .busy #status::before {  /* three bars bouncing while it works */
+    content: ""; display: inline-block; width: 14px; height: 12px; margin-right: 8px;
+    background: linear-gradient(var(--green) 0 0) 0 100% / 3px 40%, linear-gradient(var(--green) 0 0) 50% 100% / 3px 100%, linear-gradient(var(--green) 0 0) 100% 100% / 3px 65%;
+    background-repeat: no-repeat; animation: bars .8s ease-in-out infinite alternate;
+  }
+  @keyframes bars { to { background-size: 3px 100%, 3px 35%, 3px 90%; } }
+  @media (prefers-reduced-motion: reduce) { .busy #status::before { animation: none; } }
+
+  #player { background: var(--raised); border-radius: 14px; padding: 10px 12px 8px; margin-bottom: 8px; }
+  #now { display: flex; align-items: center; gap: 12px; }
+  #thumb { width: 48px; flex: none; border-radius: 4px; }
+  #now div { min-width: 0; flex: 1; }
+  #now p { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #title { font-weight: 700; font-size: 15px; }
+  #artist { color: var(--soft); font-size: 13px; }
+  .hero-shown #thumb { display: none; }
+  .hero-shown #now { text-align: center; }
+  #controls { display: flex; justify-content: center; align-items: center; gap: 24px; margin-top: 6px; }
+  #controls button { flex: none; width: 44px; height: 44px; padding: 0; border-radius: 50%; display: grid; place-items: center; background: none; }
+  #controls #toggle { width: 54px; height: 54px; background: var(--green); color: #000; }
+  #controls svg { width: 24px; height: 24px; fill: currentColor; }
+  .spacer { flex: none; width: 44px; }  /* keeps play in the middle, opposite the repeat button */
   #controls #repeat { position: relative; color: var(--soft); }
-  #controls #repeat.on { color: var(--label); }
-  #repeat.on::after { content: ""; position: absolute; bottom: 4px; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+  #controls #repeat.on { color: var(--green); }
+  #repeat.on::after { content: ""; position: absolute; bottom: 2px; width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
   #repeat .one { display: none; }
   #repeat.one-song .one { display: block; }
   #toggle .pause, .playing #toggle .play { display: none; }
   .playing #toggle .pause { display: block; }
-  #status, #voice { margin: 0 4px 8px; font-size: 15px; color: var(--soft); }
-  #status:empty, #voice:empty { display: none; }
-  #voice { color: var(--label); }
-  form { display: flex; gap: 8px; padding: 6px; background: var(--shade); border-radius: 30px; }
-  input, button { font: inherit; border: 0; }
-  input { flex: 1; min-width: 0; padding: 10px 14px; background: none; color: var(--paper); }
+
+  form { display: flex; gap: 6px; padding: 5px; background: var(--higher); border-radius: 28px; }
+  input { flex: 1; min-width: 0; padding: 9px 14px; background: none; color: var(--text); }
   input::placeholder { color: var(--soft); }
-  button { cursor: pointer; padding: 10px 16px; border-radius: 24px; -webkit-tap-highlight-color: transparent; }
-  #mic { background: #ffffff1f; color: var(--paper); }
-  #send { background: var(--label); color: var(--vinyl); font-weight: 700; }
-  #send:disabled { opacity: .45; cursor: default; }
-  form:focus-within { outline: 2px solid var(--soft); }
   input:focus { outline: 0; }
-  button:focus-visible { outline: 2px solid var(--paper); outline-offset: 2px; }
-  @media (max-width: 360px), (max-height: 620px) {
-    h2 { font-size: 30px; }
-    #empty { gap: 16px; }
-    #ideas button { padding: 8px 0; }
-    form button { padding: 10px 12px; }
-    input { padding-inline: 10px; }
-    #controls { gap: 10px; }
+  form:focus-within { outline: 2px solid #ffffff80; }
+  form button { padding: 9px 16px; border-radius: 22px; font-weight: 700; }
+  #mic { background: none; }
+  #send { background: var(--green); color: #000; }
+
+  @media (max-width: 360px), (max-height: 700px) {
+    #empty { gap: 14px; }
+    #hero { width: min(70vw, 22vh); }
+    #ideas button { min-height: 48px; padding: 8px 10px; font-size: 13px; }
+    #controls { gap: 12px; }
+    form button { padding: 9px 12px; }
   }
 </style>
 
 <header>
-  <span class="record" aria-hidden="true"></span>
-  <h1>Your music</h1>
+  <h1 id="greeting">Your music</h1>
 </header>
 <main>
   <section id="empty">
-    <span class="record" aria-hidden="true"></span>
-    <h2>What should we play?</h2>
+    <img id="hero" class="cover" alt="">
     <div id="ideas">
       <button type="button">What's playing right now?</button>
-      <button type="button">Make me a playlist from my liked songs</button>
-      <button type="button">What have I had on repeat lately?</button>
+      <button type="button">Play what I've had on repeat</button>
+      <button type="button">Make a playlist from my liked songs</button>
+      <button type="button">Play something calm</button>
     </div>
   </section>
   <div id="log" aria-live="polite"></div>
@@ -119,7 +118,13 @@
   <p id="status" role="status"></p>
   <p id="voice" role="status"></p>
   <div id="player">
-    <p id="track">Checking what's playing...</p>
+    <div id="now">
+      <img id="thumb" class="cover" alt="">
+      <div>
+        <p id="title">Checking what's playing...</p>
+        <p id="artist"></p>
+      </div>
+    </div>
     <div id="controls">
       <span class="spacer" aria-hidden="true"></span>
       <button type="button" data-button="previous" aria-label="Previous song">
@@ -188,7 +193,7 @@ async function refresh() {
     const state = await response.json();
     state.log.slice(shown).forEach(addMessage);
     shown = state.log.length;
-    document.body.classList.toggle("talking", shown > 0);
+    arrange();
     document.body.classList.toggle("busy", state.busy);
     $("status").textContent = state.busy ? "Working on it..." : "";
     $("send").disabled = state.busy;
@@ -234,6 +239,21 @@ function showRepeat(mode) {
   $("repeat").classList.toggle("one-song", mode === "track");
 }
 
+function showSong(title, artist, art) {
+  $("title").textContent = title;
+  $("artist").textContent = artist;
+  for (const image of [$("hero"), $("thumb")]) {
+    if (!art) image.removeAttribute("src");
+    else if (image.getAttribute("src") !== art) image.src = art;
+  }
+}
+
+// The big cover replaces the small one until the chat starts.
+function arrange() {
+  document.body.classList.toggle("talking", shown > 0);
+  document.body.classList.toggle("hero-shown", shown === 0);
+}
+
 async function checkPlaying() {
   try {
     const response = await call("/playing");
@@ -241,11 +261,10 @@ async function checkPlaying() {
     const now = await response.json();
     showPlaying(Boolean(now.playing));
     showRepeat(now.repeat || "off");
-    $("track").textContent = now.track
-      ? now.track.name + " - " + now.track.artists.join(", ")
-      : "Nothing playing";
+    showSong(now.track ? now.track.name : "Nothing playing",
+             now.track ? now.track.artists.join(", ") : "", now.art);
   } catch (error) {
-    $("track").textContent = "Can't see what's playing";
+    showSong("Can't see what's playing", "", "");
   }
 }
 
@@ -329,6 +348,9 @@ if (Recognition && !navigator.standalone) {
       $("voice").textContent = "I heard nothing. Check the microphone, or type your request.";
   };
 }
+const hour = new Date().getHours();
+$("greeting").textContent = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+arrange();
 loop();
 watchPlaying();
 </script>

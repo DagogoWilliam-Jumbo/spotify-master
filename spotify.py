@@ -290,6 +290,7 @@ class Spotify:
             "track": describe(state["item"]),
             "device": state.get("device", {}).get("name"),
             "repeat": state.get("repeat_state", "off"),
+            "art": cover(state["item"]),
         }
 
     def play(self, uris=None, context_uri="", device_id=""):
@@ -413,6 +414,12 @@ class Spotify:
             log[track["uri"]] = {**track, "first_seen": time.strftime("%Y-%m-%d")}
         UNAVAILABLE_FILE.write_text(json.dumps(log, indent=2))
         return {"unavailable_now": current, "newly_unavailable": len(new), "ever_recorded": len(log)}
+
+
+def cover(item):
+    """Address of the song's cover picture (the medium size), or ""."""
+    images = item.get("album", {}).get("images") or item.get("images") or []
+    return images[min(1, len(images) - 1)]["url"] if images else ""
 
 
 def read_json(path, default):
