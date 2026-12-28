@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spotify agent</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 16px system-ui, sans-serif; max-width: 640px; margin: 0 auto; padding: 16px; }
+  #log p { white-space: pre-wrap; overflow-wrap: anywhere; }
+  form { display: flex; gap: 8px; }
+  input { flex: 1; min-width: 0; font: inherit; padding: 8px; }
+  button { font: inherit; padding: 8px 12px; }
+</style>
+<h1>Spotify agent</h1>
+<div id="log" aria-live="polite"></div>
+<p id="status"></p>
+<form id="form">
+  <input id="text" placeholder="Play something calm" autocomplete="off" aria-label="Message">
+  <button type="button" id="mic" hidden>Speak</button>
+  <button id="send">Send</button>
+</form>
+<script>
+const token = "__TOKEN__";
+const $ = id => document.getElementById(id);
+let shown = 0, asked = null;
+
+function call(path, body) {
+  return fetch(path, {
+    method: body ? "POST" : "GET",
+    headers: {"X-Token": token, "Content-Type": "application/json"},
+    body: body && JSON.stringify(body),
+  });
+}
+
+async function refresh() {
+  try {
+    const response = await call("/state");
+    if (!response.ok) { $("status").textContent = "Reload the page."; return; }
+    const state = await response.json();
+    for (const entry of state.log.slice(shown)) {
+      const line = document.createElement("p");
+      line.textContent = entry.who + ": " + entry.text;
+      $("log").append(line);
+      line.scrollIntoView();
+    }
+    shown = state.log.length;
+    $("status").textContent = state.busy ? "Working..." : "";
+    $("send").disabled = state.busy;
+    if (state.question && state.question.id !== asked) {
+      asked = state.question.id;
+      await call("/confirm", {id: asked, yes: confirm(state.question.text)});
+    }
+  } catch (error) {
+    $("status").textContent = "The agent is not running.";
+  }
+}
+
+async function loop() {
+  await refresh();
+  setTimeout(loop, 800);
+}
+
+$("form").addEventListener("submit", async event => {
+  event.preventDefault();
+  const text = $("text").value.trim();
+  if (!text || $("send").disabled) return;
+  const response = await call("/chat", {text});
+  if (response.ok) $("text").value = "";
+});
+
+// Voice input, where the browser supports it. The browser may send audio to its own speech service.
+const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (Recognition) {
+  const recognition = new Recognition();
+  $("mic").hidden = false;
+  $("mic").onclick = () => { try { recognition.start(); $("mic").textContent = "Listening..."; } catch (e) {} };
+  recognition.onresult = event => { $("text").value = event.results[0][0].transcript; };
+  recognition.onerror = () => { $("status").textContent = "Could not hear you."; };
+  recognition.onend = () => { $("mic").textContent = "Speak"; };
+}
+loop();
+</script>
+</html>
