@@ -8,159 +8,209 @@
 <meta name="theme-color" content="#121212">
 <title>Spotify agent</title>
 <style>
-  :root {
-    --base: #121212; --raised: #1f1f1f; --higher: #2a2a2a;
-    --text: #fff; --soft: #b3b3b3; --green: #1ed760;
-    color-scheme: dark;
-  }
+  :root { --base: #121212; --raised: #1f1f1f; --higher: #2a2a2a; --text: #fff; --soft: #b3b3b3; --green: #1ed760; color-scheme: dark; }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   html { background: var(--base); }
-  body {
-    margin: 0 auto; max-width: 560px; height: 100vh; height: 100dvh;
-    display: flex; flex-direction: column;
+  body { margin: 0; height: 100vh; height: 100dvh; display: flex; flex-direction: column;
     padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
-    color: var(--text); font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Helvetica Neue", system-ui, sans-serif;
-  }
-  h1, h2 { margin: 0; letter-spacing: -0.02em; }
-  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  input, button { font: inherit; border: 0; }
-  button { cursor: pointer; color: var(--text); -webkit-tap-highlight-color: transparent; }
+    color: var(--text); font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Helvetica Neue", system-ui, sans-serif; }
+  h1, h2, p { margin: 0; }
+  h1 { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }
+  h2 { font-size: 21px; font-weight: 800; letter-spacing: -0.02em; margin: 24px 0 12px; }
+  input, button { font: inherit; border: 0; color: inherit; }
+  button { background: none; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
   button:disabled { opacity: .45; cursor: default; }
-  button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+  svg { width: 24px; height: 24px; fill: currentColor; flex: none; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .cut { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .soft { color: var(--soft); font-size: 13px; }
+  .cover { display: block; flex: none; aspect-ratio: 1; object-fit: cover; background: var(--higher) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23777'%3E%3Cpath d='M9 4v11.2a3 3 0 1 0 1.5 2.6V8h7v5.2a3 3 0 1 0 1.5 2.6V4z'/%3E%3C/svg%3E") center / 40% no-repeat; }
+  .liked-art { background: linear-gradient(135deg, #450af5, #c4efd9); display: grid; place-items: center; }
 
-  header { padding: 16px 20px 8px; }
-  h1 { font-size: 24px; font-weight: 800; }
+  #views { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .view { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 16px 24px; width: 100%; max-width: 920px; margin: 0 auto; }
 
-  main { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 20px; }
+  /* Home: shortcut tiles, then shelves */
+  #tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; margin-top: 16px; }
+  .tile { display: flex; align-items: center; gap: 8px; height: 56px; background: var(--higher); border-radius: 4px; overflow: hidden; text-align: left; font-size: 13px; font-weight: 700; }
+  .tile .cover { width: 56px; height: 56px; }
+  .tile span:last-child { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; padding-right: 6px; }
+  .shelf { display: flex; gap: 14px; overflow-x: auto; margin: 0 -16px; padding: 0 16px; scrollbar-width: none; }
+  .shelf button { width: 136px; flex: none; text-align: left; }
+  .shelf .cover { width: 136px; border-radius: 6px; margin-bottom: 8px; }
+  .shelf .round .cover { border-radius: 50%; }
+  .shelf .round { text-align: center; }
 
-  /* Before the first message: the cover of what's playing, then things to ask. */
-  #empty { min-height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 24px; }
-  .talking #empty { display: none; }
-  .cover { display: block; aspect-ratio: 1; object-fit: cover; background: var(--higher) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23777'%3E%3Cpath d='M9 4v11.2a3 3 0 1 0 1.5 2.6V8h7v5.2a3 3 0 1 0 1.5 2.6V4z'/%3E%3C/svg%3E") center / 40% no-repeat; }
-  .cover:not([src]) { color: transparent; }
-  #hero { width: min(70vw, 300px, 34vh); align-self: center; border-radius: 8px; box-shadow: 0 16px 48px #000a; }
+  /* Lists in Search, Library and the device picker */
+  .row { display: flex; align-items: center; gap: 12px; padding: 7px 0; }
+  .row > button:first-child { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; text-align: left; }
+  .row .cover { width: 52px; border-radius: 4px; }
+  .row.round .cover { border-radius: 50%; }
+  .row div { min-width: 0; }
+  .add { color: var(--soft); width: 40px; height: 40px; display: grid; place-items: center; }
+  #query { width: 100%; margin-top: 14px; padding: 12px 14px; border-radius: 6px; background: #fff; color: #121212; font-size: 16px; }
+
+  /* The agent tab */
+  #agent { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 8px; }
+  #talk { flex: 1; min-height: 0; overflow-y: auto; padding-top: 12px; }
   #ideas { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  #ideas button { min-height: 60px; padding: 10px 12px; border-radius: 8px; background: var(--raised); text-align: left; font-size: 14px; font-weight: 700; line-height: 1.3; }
-  #ideas button:hover { background: var(--higher); }
-
+  #ideas button { min-height: 60px; padding: 10px 12px; border-radius: 8px; background: var(--raised); text-align: left; font-size: 14px; font-weight: 700; }
+  .talking #ideas { display: none; }
   #log p { margin: 0 0 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
   #log .you { width: fit-content; max-width: 85%; margin-left: auto; padding: 10px 14px; background: var(--higher); border-radius: 18px 18px 4px 18px; }
   #log strong { color: var(--green); }
-
-  footer { padding: 8px 12px calc(10px + env(safe-area-inset-bottom)); }
-  #status, #voice { margin: 0 8px 8px; font-size: 14px; color: var(--soft); }
-  #status:empty, #voice:empty { display: none; }
-  #voice { color: #ffa42b; }
-  .busy #status::before {  /* three bars bouncing while it works */
-    content: ""; display: inline-block; width: 14px; height: 12px; margin-right: 8px;
-    background: linear-gradient(var(--green) 0 0) 0 100% / 3px 40%, linear-gradient(var(--green) 0 0) 50% 100% / 3px 100%, linear-gradient(var(--green) 0 0) 100% 100% / 3px 65%;
-    background-repeat: no-repeat; animation: bars .8s ease-in-out infinite alternate;
-  }
-  @keyframes bars { to { background-size: 3px 100%, 3px 35%, 3px 90%; } }
-  @media (prefers-reduced-motion: reduce) { .busy #status::before { animation: none; } }
-
-  #player { background: var(--raised); border-radius: 14px; padding: 10px 12px 8px; margin-bottom: 8px; }
-  #now { display: flex; align-items: center; gap: 12px; }
-  #thumb { width: 64px; flex: none; border-radius: 4px; }
-  #source { margin: 0 0 8px; text-align: center; font-size: 12px; font-weight: 700; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #device { color: var(--green); font-size: 12px; }
-  #source:empty, #device:empty { display: none; }
-  #now div { min-width: 0; flex: 1; }
-  #now p { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #title { font-weight: 700; font-size: 15px; }
-  #artist { color: var(--soft); font-size: 13px; }
-  .hero-shown #thumb { display: none; }
-  .hero-shown #now { text-align: center; }
-  #controls { display: flex; justify-content: center; align-items: center; gap: 24px; margin-top: 6px; }
-  #controls button { flex: none; width: 44px; height: 44px; padding: 0; border-radius: 50%; display: grid; place-items: center; background: none; }
-  #controls #toggle { width: 54px; height: 54px; background: var(--green); color: #000; }
-  #controls svg { width: 24px; height: 24px; fill: currentColor; }
-  .spacer { flex: none; width: 44px; }  /* keeps play in the middle, opposite the repeat button */
-  #controls #repeat { position: relative; color: var(--soft); }
-  #controls #repeat.on { color: var(--green); }
-  #repeat.on::after { content: ""; position: absolute; bottom: 2px; width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
-  #repeat .one { display: none; }
-  #repeat.one-song .one { display: block; }
-  #toggle .pause, .playing #toggle .play { display: none; }
-  .playing #toggle .pause { display: block; }
-
+  #status { font-size: 13px; color: var(--soft); padding: 0 4px 6px; }
+  #status:empty { display: none; }
   form { display: flex; gap: 6px; padding: 5px; background: var(--higher); border-radius: 28px; }
-  input { flex: 1; min-width: 0; padding: 9px 14px; background: none; color: var(--text); }
-  input::placeholder { color: var(--soft); }
-  input:focus { outline: 0; }
-  form:focus-within { outline: 2px solid #ffffff80; }
-  form button { padding: 9px 16px; border-radius: 22px; font-weight: 700; }
-  #mic { background: none; }
+  #text { flex: 1; min-width: 0; padding: 9px 14px; background: none; font-size: 16px; }
+  form button { padding: 9px 14px; border-radius: 22px; font-weight: 700; }
   #send { background: var(--green); color: #000; }
 
-  @media (max-width: 360px), (max-height: 700px) {
-    #empty { gap: 14px; }
-    #hero { width: min(70vw, 22vh); }
-    #ideas button { min-height: 48px; padding: 8px 10px; font-size: 13px; }
-    #controls { gap: 12px; }
-    form button { padding: 9px 12px; }
+  /* Mini player and tab bar */
+  #voice { margin: 0 12px 6px; padding: 8px 12px; border-radius: 8px; background: #fff; color: #121212; font-size: 13px; font-weight: 600; }
+  #voice:empty { display: none; }
+  #mini { margin: 0 8px; border-radius: 8px; background: #2b2b2b; overflow: hidden; width: calc(100% - 16px); max-width: 920px; align-self: center; }
+  #mini .line { display: flex; align-items: center; gap: 10px; padding: 8px; }
+  #open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; text-align: left; }
+  #thumb { width: 42px; border-radius: 4px; }
+  #open div { min-width: 0; }
+  #mini b { font-size: 13px; }
+  #device { color: var(--green); font-size: 11px; }
+  .icon { width: 40px; height: 40px; display: grid; place-items: center; }
+  .bar { height: 2px; background: #ffffff33; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--text); }
+  nav { display: grid; grid-template-columns: repeat(4, 1fr); padding: 6px 0 calc(6px + env(safe-area-inset-bottom)); }
+  nav button { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; color: var(--soft); }
+  nav button[aria-current] { color: var(--text); }
+
+  /* Full now-playing screen */
+  #full { position: fixed; inset: 0; z-index: 2; overflow-y: auto; background: linear-gradient(#4a4a4a, var(--base) 75%);
+    padding: calc(12px + env(safe-area-inset-top)) 24px calc(20px + env(safe-area-inset-bottom)); }
+  #full .inner { max-width: 460px; min-height: 100%; margin: 0 auto; display: flex; flex-direction: column; justify-content: space-between; gap: 14px; }
+  #full header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  #source { font-size: 12px; font-weight: 700; text-align: center; min-width: 0; }
+  #hero { width: min(100%, 46vh); align-self: center; border-radius: 8px; box-shadow: 0 16px 48px #000a; }
+  .names { display: flex; align-items: center; gap: 12px; }
+  .names div { flex: 1; min-width: 0; }
+  #title { font-size: 21px; font-weight: 800; }
+  #artist { color: var(--soft); }
+  #like, #minilike { color: var(--soft); }
+  .liked #like, .liked #minilike { color: var(--green); }
+  .heart-on { display: none; } .liked .heart-on { display: block; } .liked .heart-off { display: none; }
+  #seek { width: 100%; accent-color: var(--text); }
+  .times { display: flex; justify-content: space-between; font-size: 11px; color: var(--soft); }
+  #controls { display: flex; align-items: center; justify-content: space-between; }
+  #controls button { width: 48px; height: 48px; display: grid; place-items: center; position: relative; }
+  #controls svg { width: 28px; height: 28px; }
+  #controls #toggle { width: 66px; height: 66px; border-radius: 50%; background: var(--text); color: #000; }
+  #shuffle, #repeat { color: var(--soft); }
+  #shuffle.on, #repeat.on { color: var(--green); }
+  #shuffle.on::after, #repeat.on::after { content: ""; position: absolute; bottom: 3px; width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
+  #repeat .one { display: none; } #repeat.one-song .one { display: block; }
+  .pause-icon, .playing .play-icon { display: none; } .playing .pause-icon { display: block; }
+  #devicebutton { display: flex; align-items: center; gap: 8px; color: var(--green); font-size: 13px; font-weight: 700; }
+
+  /* Wide screens put the tabs down the left, like the desktop app */
+  @media (min-width: 900px) {
+    body { padding-left: 96px; }
+    nav { position: fixed; left: 0; top: 0; bottom: 0; width: 96px; grid-template-columns: 1fr; align-content: start; gap: 22px; padding-top: 24px; background: #000; }
+    #mini { margin-bottom: 8px; }
   }
 </style>
 
-<header>
-  <h1 id="greeting">Your music</h1>
-</header>
-<main>
-  <section id="empty">
-    <img id="hero" class="cover" alt="">
-    <div id="ideas">
-      <button type="button">What's playing right now?</button>
-      <button type="button">Play what I've had on repeat</button>
-      <button type="button">Make a playlist from my liked songs</button>
-      <button type="button">Play something calm</button>
-    </div>
+<div id="views">
+  <section class="view" id="home">
+    <h1 id="greeting">Home</h1>
+    <div id="tiles"></div>
+    <h2>Recently played</h2>
+    <div class="shelf" id="recent"></div>
+    <h2>Your top artists</h2>
+    <div class="shelf" id="artists"></div>
   </section>
-  <div id="log" aria-live="polite"></div>
-</main>
-<footer>
-  <p id="status" role="status"></p>
-  <p id="voice" role="status"></p>
-  <div id="player">
-    <p id="source"></p>
-    <div id="now">
-      <img id="thumb" class="cover" alt="">
-      <div>
-        <p id="title">Checking what's playing...</p>
-        <p id="artist"></p>
-        <p id="device"></p>
+  <section class="view" id="search" hidden>
+    <h1>Search</h1>
+    <input id="query" type="search" placeholder="What do you want to listen to?" autocomplete="off" aria-label="Search Spotify">
+    <div id="results"></div>
+  </section>
+  <section class="view" id="library" hidden>
+    <h1>Your Library</h1>
+    <div id="lists" style="margin-top:12px"></div>
+  </section>
+  <section class="view" id="agent" hidden>
+    <h1>Agent</h1>
+    <div id="talk">
+      <div id="ideas">
+        <button type="button">What's playing right now?</button>
+        <button type="button">Play what I've had on repeat</button>
+        <button type="button">Make a playlist from my liked songs</button>
+        <button type="button">Play something calm</button>
       </div>
+      <div id="log" aria-live="polite"></div>
+    </div>
+    <p id="status" role="status"></p>
+    <form id="form">
+      <input id="text" placeholder="Ask..." autocomplete="off" enterkeyhint="send" aria-label="Message">
+      <button type="button" id="mic" hidden>Speak</button>
+      <button id="send">Send</button>
+    </form>
+  </section>
+</div>
+
+<p id="voice" role="status"></p>
+<div id="mini">
+  <div class="line">
+    <button type="button" id="open" aria-label="Open now playing">
+      <img id="thumb" class="cover" alt="">
+      <div><b id="minititle" class="cut">Checking what's playing...</b><span id="miniartist" class="cut soft"></span><span id="device" class="cut"></span></div>
+    </button>
+    <button type="button" class="icon" id="minilike" data-button="like" aria-label="Save to Liked Songs"><svg class="heart-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M16.5 4c-1.8 0-3.4 1-4.5 2.4C10.900 5 9.300 4 7.500 4 4.700 4 3 6.300 3 9.200c0 5.500 9 11.300 9 11.300s9-5.800 9-11.300C21 6.300 19.300 4 16.500 4zM12 18.100C9.600 16.400 5 12.400 5 9.200 5 7.300 6 6 7.500 6c1.500 0 2.800 1.100 3.500 2.600h2C13.700 7.100 15 6 16.500 6 18 6 19 7.300 19 9.200c0 3.200-4.600 7.200-7 8.900z"/></svg><svg class="heart-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-8-5-8-11a4.6 4.6 0 0 1 8-3 4.6 4.6 0 0 1 8 3c0 6-8 11-8 11z"/></svg></button>
+    <button type="button" class="icon" id="minitoggle" data-button="play" aria-label="Play"><svg class="play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l12 7-12 7z"/></svg><svg class="pause-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></button>
+  </div>
+  <div class="bar"><i id="progress"></i></div>
+</div>
+<nav>
+  <button type="button" data-view="home" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 8h-3v10h-5v-6h-2v6H6V11H3z"/></svg>Home</button>
+  <button type="button" data-view="search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3a7 7 0 1 0 4.2 12.6l5 5 1.4-1.4-5-5A7 7 0 0 0 10 3zm0 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10z"/></svg>Search</button>
+  <button type="button" data-view="library"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h2v18H3zM8 3h2v18H8zM13 4.2l1.9-.6 6 17-1.9.7z"/></svg>Your Library</button>
+  <button type="button" data-view="agent"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v13H9l-5 4z"/></svg>Agent</button>
+</nav>
+
+<div id="full" role="dialog" aria-label="Now playing" hidden>
+  <div class="inner">
+    <header>
+      <button type="button" class="icon" id="close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8.5l7 7 7-7 1.4 1.4-8.4 8.4-8.4-8.4z"/></svg></button>
+      <p id="source"></p>
+      <span class="icon"></span>
+    </header>
+    <img id="hero" class="cover" alt="">
+    <div class="names">
+      <div><p id="title" class="cut"></p><p id="artist" class="cut"></p></div>
+      <button type="button" class="icon" id="like" data-button="like" aria-label="Save to Liked Songs"><svg class="heart-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M16.5 4c-1.8 0-3.4 1-4.5 2.4C10.900 5 9.300 4 7.500 4 4.700 4 3 6.300 3 9.200c0 5.500 9 11.300 9 11.300s9-5.800 9-11.300C21 6.300 19.300 4 16.500 4zM12 18.100C9.600 16.400 5 12.400 5 9.200 5 7.300 6 6 7.500 6c1.500 0 2.800 1.100 3.500 2.600h2C13.700 7.100 15 6 16.500 6 18 6 19 7.300 19 9.200c0 3.200-4.600 7.200-7 8.900z"/></svg><svg class="heart-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-8-5-8-11a4.6 4.6 0 0 1 8-3 4.6 4.6 0 0 1 8 3c0 6-8 11-8 11z"/></svg></button>
+    </div>
+    <div>
+      <input id="seek" type="range" min="0" max="0" value="0" aria-label="Position in song">
+      <div class="times"><span id="elapsed">0:00</span><span id="length">0:00</span></div>
     </div>
     <div id="controls">
-      <span class="spacer" aria-hidden="true"></span>
-      <button type="button" data-button="previous" aria-label="Previous song">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2.5v14H6zM20 5v14L9.5 12z"/></svg>
-      </button>
-      <button type="button" id="toggle" data-button="play" aria-label="Play">
-        <svg class="play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l12 7-12 7z"/></svg>
-        <svg class="pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>
-      </button>
-      <button type="button" data-button="next" aria-label="Next song">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 5H18v14h-2.5zM4 5l10.5 7L4 19z"/></svg>
-      </button>
-      <button type="button" id="repeat" data-button="repeat-context" aria-label="Repeat is off">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M7 7h10v3l4-4-4-4v3H5v6h2zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2z"/>
-          <path class="one" d="M13 15.5V9h-1l-2 1v1.3h1.4v4.2z"/>
-        </svg>
-      </button>
+      <button type="button" id="shuffle" data-button="shuffle-on" aria-label="Shuffle is off"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3h5v5l-1.8-1.8L5.4 20 4 18.600 17.800 4.800zM4 5.400 5.400 4l5 5L9 10.400zM15 13.600l4.200 4.200L21 16v5h-5l1.800-1.800-4.200-4.200z"/></svg></button>
+      <button type="button" data-button="previous" aria-label="Previous song"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2.5v14H6zM20 5v14L9.5 12z"/></svg></button>
+      <button type="button" id="toggle" data-button="play" aria-label="Play"><svg class="play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l12 7-12 7z"/></svg><svg class="pause-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></button>
+      <button type="button" data-button="next" aria-label="Next song"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 5H18v14h-2.5zM4 5l10.5 7L4 19z"/></svg></button>
+      <button type="button" id="repeat" data-button="repeat-context" aria-label="Repeat is off"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v3l4-4-4-4v3H5v6h2zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2z"/><path class="one" d="M13 15.5V9h-1l-2 1v1.3h1.4v4.2z"/></svg></button>
+    </div>
+    <div>
+      <button type="button" id="devicebutton"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5zm7 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zm0-8a1.8 1.8 0 1 0 0 3.6A1.8 1.8 0 0 0 12 5z"/></svg><span id="devicename">Devices</span></button>
+      <div id="devices"></div>
     </div>
   </div>
-  <form id="form">
-    <input id="text" placeholder="Ask..." autocomplete="off" enterkeyhint="send" aria-label="Message">
-    <button type="button" id="mic" hidden>Speak</button>
-    <button id="send">Send</button>
-  </form>
-</footer>
+</div>
 <script>
 const token = "__TOKEN__";
 const $ = id => document.getElementById(id);
 const stopped = "The agent is not running. Open Spotify Agent on your Mac.";
-let shown = 0, asked = null;
+let shown = 0, asked = null, now = {}, progressAt = 0;
 
 function call(path, body) {
   return fetch(path, {
@@ -170,23 +220,277 @@ function call(path, body) {
   });
 }
 
+async function get(path) {
+  const response = await call(path);
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.problem || "That did not load.");
+  return data;
+}
+
+// Names come from Spotify, so elements are built with text, never HTML.
+function el(tag, className, ...children) {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  element.append(...children);
+  return element;
+}
+
+function picture(item, className = "cover") {
+  const image = el("img", className);
+  image.alt = "";
+  image.loading = "lazy";
+  if (item.art) image.src = item.art;
+  return image;
+}
+
+let notice = null;
+function say(text) {
+  $("voice").textContent = text;
+  clearTimeout(notice);
+  if (text) notice = setTimeout(() => { $("voice").textContent = ""; }, 6000);
+}
+
+// Every control on every screen goes through here.
+async function press(button, value) {
+  try {
+    const response = await call("/player", {button, value});
+    const problem = response.ok ? (await response.json()).problem : "That button did not work.";
+    say(problem);
+    if (!problem) setTimeout(checkPlaying, 900);  // Spotify takes a moment to catch up
+    return !problem;
+  } catch (error) {
+    say(stopped);
+    return false;
+  }
+}
+
+const playCard = item => item.uri.startsWith("spotify:track:")
+  ? press("play-tracks", [item.uri])
+  : press("play-context", item.uri);
+
+function row(item, round, onPlay, canQueue) {
+  const main = el("button", "", picture(item), el("div", "", el("span", "cut", item.name), el("span", "cut soft", item.line)));
+  main.type = "button";
+  main.onclick = onPlay;
+  const line = el("div", round ? "row round" : "row", main);
+  if (canQueue) {
+    const add = el("button", "add", "+");
+    add.type = "button";
+    add.setAttribute("aria-label", "Add " + item.name + " to the queue");
+    add.onclick = async () => { if (await press("queue", item.uri)) say("Added to queue"); };
+    line.append(add);
+  }
+  return line;
+}
+
+function likedArt() {
+  const box = el("span", "cover liked-art");
+  box.textContent = "\u2665";
+  return box;
+}
+
+function tile(art, name, onPlay) {
+  const button = el("button", "tile", art, el("span", "", name));
+  button.type = "button";
+  button.onclick = onPlay;
+  return button;
+}
+
+function shelf(id, items, round) {
+  $(id).replaceChildren(...items.map(item => {
+    const button = el("button", round ? "round" : "", picture(item), el("span", "cut", item.name), el("span", "cut soft", item.line));
+    button.type = "button";
+    button.onclick = () => playCard(item);
+    return button;
+  }));
+  if (!items.length) $(id).append(el("span", "soft", "Nothing here yet."));
+}
+
+async function loadHome() {
+  try {
+    const home = await get("/home");
+    $("tiles").replaceChildren(
+      tile(likedArt(), "Liked Songs", () => press("play-liked")),
+      ...home.playlists.slice(0, 7).map(item => tile(picture(item), item.name, () => playCard(item))));
+    shelf("recent", home.recent);
+    shelf("artists", home.artists, true);
+  } catch (error) {
+    say(error.message);
+  }
+}
+
+async function loadLibrary() {
+  try {
+    const playlists = await get("/library");
+    const liked = el("button", "", likedArt(), el("div", "", el("span", "cut", "Liked Songs"), el("span", "cut soft", "Plays your 50 newest likes")));
+    liked.type = "button";
+    liked.onclick = () => press("play-liked");
+    $("lists").replaceChildren(el("div", "row", liked), ...playlists.map(item => row(item, false, () => playCard(item))));
+  } catch (error) {
+    say(error.message);
+  }
+}
+
+let searching = null, latest = 0;
+$("query").addEventListener("input", () => {
+  clearTimeout(searching);
+  searching = setTimeout(search, 400);
+});
+
+async function search() {
+  const query = $("query").value.trim();
+  const mine = ++latest;
+  if (!query) return $("results").replaceChildren();
+  try {
+    const found = await get("/search?q=" + encodeURIComponent(query));
+    if (mine !== latest) return;  // an older, slower answer
+    const uris = found.tracks.map(t => t.uri);
+    const sections = [
+      ["Songs", found.tracks.map((t, i) => row(t, false, () => press("play-tracks", uris.slice(i)), true))],
+      ["Artists", found.artists.map(a => row(a, true, () => playCard(a)))],
+      ["Albums", found.albums.map(a => row(a, false, () => playCard(a)))],
+      ["Playlists", found.playlists.map(p => row(p, false, () => playCard(p)))],
+    ];
+    $("results").replaceChildren(...sections.filter(([, rows]) => rows.length).flatMap(([name, rows]) => [el("h2", "", name), ...rows]));
+    if (!$("results").children.length) $("results").append(el("h2", "", "No results"));
+  } catch (error) {
+    say(error.message);
+  }
+}
+
+const loaders = {home: loadHome, library: loadLibrary};
+document.querySelector("nav").addEventListener("click", event => {
+  const tab = event.target.closest("button");
+  if (!tab) return;
+  for (const other of document.querySelectorAll("nav button")) other.removeAttribute("aria-current");
+  tab.setAttribute("aria-current", "page");
+  for (const view of document.querySelectorAll(".view")) view.hidden = view.id !== tab.dataset.view;
+  loaders[tab.dataset.view]?.();
+});
+
+// Now playing: the mini player and the full screen show the same thing.
+const clock = ms => Math.floor(ms / 60000) + ":" + String(Math.floor(ms / 1000) % 60).padStart(2, "0");
+let dragging = false;
+
+function showProgress() {
+  const length = now.duration_ms || 0;
+  const at = Math.min(length, (now.progress_ms || 0) + (now.playing ? Date.now() - progressAt : 0));
+  $("progress").style.width = length ? at / length * 100 + "%" : "0";
+  $("length").textContent = clock(length);
+  if (dragging) return;
+  $("seek").max = length;
+  $("seek").value = at;
+  $("elapsed").textContent = clock(at);
+}
+
+function setArt(image, art) {
+  if (!art) image.removeAttribute("src");
+  else if (image.getAttribute("src") !== art) image.src = art;
+}
+
+function toggle(button, on, onName, offName, label) {
+  button.dataset.button = on ? offName : onName;
+  button.classList.toggle("on", on);
+  button.setAttribute("aria-label", label);
+}
+
+function showNow() {
+  const track = now.track;
+  const title = track ? track.name : "Nothing playing";
+  const artist = track ? track.artists.join(", ") : "";
+  $("title").textContent = $("minititle").textContent = title;
+  $("artist").textContent = $("miniartist").textContent = artist;
+  $("source").textContent = now.source || (now.album ? "Album: " + now.album : "Now playing");
+  $("device").textContent = now.device ? (now.playing ? "Playing on " : "Paused on ") + now.device : "";
+  $("devicename").textContent = now.device || "Devices";
+  setArt($("hero"), now.art);
+  setArt($("thumb"), now.art);
+  document.body.classList.toggle("playing", Boolean(now.playing));
+  document.body.classList.toggle("liked", Boolean(now.liked));
+  for (const button of [$("toggle"), $("minitoggle")]) {
+    button.dataset.button = now.playing ? "pause" : "play";
+    button.setAttribute("aria-label", now.playing ? "Pause" : "Play");
+  }
+  for (const button of [$("like"), $("minilike")]) {
+    button.disabled = !track;
+    button.dataset.button = now.liked ? "unlike" : "like";
+    button.setAttribute("aria-label", now.liked ? "Remove from Liked Songs" : "Save to Liked Songs");
+  }
+  toggle($("shuffle"), Boolean(now.shuffle), "shuffle-on", "shuffle-off", now.shuffle ? "Shuffle is on" : "Shuffle is off");
+  const [next, label] = {off: ["context", "Repeat is off"], context: ["track", "Repeating all"], track: ["off", "Repeating this song"]}[now.repeat || "off"];
+  $("repeat").dataset.button = "repeat-" + next;
+  $("repeat").setAttribute("aria-label", label);
+  $("repeat").classList.toggle("on", (now.repeat || "off") !== "off");
+  $("repeat").classList.toggle("one-song", now.repeat === "track");
+  showProgress();
+}
+
+async function checkPlaying() {
+  try {
+    now = await get("/playing");
+    progressAt = Date.now();
+    showNow();
+  } catch (error) {
+    now = {};
+    showNow();
+    $("minititle").textContent = "Can't see what's playing";
+  }
+}
+
+async function playerClick(event) {
+  const button = event.target.closest("button[data-button]");
+  if (!button) return;
+  const name = button.dataset.button;
+  button.disabled = true;
+  if (name === "like" || name === "unlike") {
+    // Removing a like asks first, the same as removing through the agent.
+    if (now.track && (name === "like" || confirm("Remove this song from Liked Songs?"))
+        && await press(name, now.track.uri)) {
+      now.liked = name === "like";
+      showNow();
+    }
+  } else if (await press(name)) {
+    if (name === "play" || name === "pause") { now.playing = name === "play"; progressAt = Date.now(); showNow(); }
+  }
+  button.disabled = false;
+}
+
+$("mini").addEventListener("click", playerClick);
+$("full").addEventListener("click", playerClick);
+$("open").onclick = () => { $("full").hidden = false; $("close").focus(); };
+$("close").onclick = () => { $("full").hidden = true; $("devices").replaceChildren(); };
+document.addEventListener("keydown", event => { if (event.key === "Escape") $("close").click(); });
+
+$("seek").addEventListener("input", () => { dragging = true; $("elapsed").textContent = clock(+$("seek").value); });
+$("seek").addEventListener("change", async () => {
+  const at = Math.round(+$("seek").value);
+  if (await press("seek", at)) { now.progress_ms = at; progressAt = Date.now(); }
+  dragging = false;
+});
+
+$("devicebutton").onclick = async () => {
+  if ($("devices").children.length) return $("devices").replaceChildren();
+  try {
+    const devices = (await get("/devices")).filter(d => d.id);
+    $("devices").replaceChildren(...devices.map(d => {
+      const button = el("button", "", el("div", "", el("span", "cut", d.name), el("span", "cut soft", d.is_active ? "Playing here" : d.type)));
+      button.type = "button";
+      button.onclick = async () => { if (await press("device", d.id)) $("devices").replaceChildren(); };
+      return el("div", "row", button);
+    }));
+    if (!devices.length) $("devices").append(el("p", "soft", "Open Spotify on a device, then try again."));
+  } catch (error) {
+    say(error.message);
+  }
+};
+
+// The agent chat
 function addMessage(entry) {
-  const line = document.createElement("p");
-  line.className = entry.who === "You" ? "you" : "agent";
-  const who = document.createElement("span");
-  who.className = "sr";
-  who.textContent = entry.who + ": ";
-  line.append(who);
-  // Replies use **bold**. Build elements rather than HTML, so song names stay plain text.
-  entry.text.split("**").forEach((part, i) => {
-    if (i % 2) {
-      const strong = document.createElement("strong");
-      strong.textContent = part;
-      line.append(strong);
-    } else line.append(part);
-  });
+  const line = el("p", entry.who === "You" ? "you" : "agent", el("span", "sr", entry.who + ": "));
+  // Replies use **bold**.
+  entry.text.split("**").forEach((part, i) => line.append(i % 2 ? el("strong", "", part) : part));
   $("log").append(line);
-  line.scrollIntoView();
+  line.scrollIntoView({block: "nearest"});
 }
 
 async function refresh() {
@@ -198,8 +502,7 @@ async function refresh() {
     const state = await response.json();
     state.log.slice(shown).forEach(addMessage);
     shown = state.log.length;
-    arrange();
-    document.body.classList.toggle("busy", state.busy);
+    document.body.classList.toggle("talking", shown > 0);
     $("status").textContent = state.busy ? "Working on it..." : "";
     $("send").disabled = state.busy;
     if (state.question && state.question.id !== asked) {
@@ -207,7 +510,6 @@ async function refresh() {
       await call("/confirm", {id: asked, yes: confirm(state.question.text)});
     }
   } catch (error) {
-    document.body.classList.remove("busy");
     $("status").textContent = stopped;
   }
 }
@@ -223,86 +525,6 @@ $("form").addEventListener("submit", async event => {
   if (!text || $("send").disabled) return;
   const response = await call("/chat", {text});
   if (response.ok) $("text").value = "";
-});
-
-function showPlaying(playing) {
-  document.body.classList.toggle("playing", playing);
-  $("toggle").dataset.button = playing ? "pause" : "play";
-  $("toggle").setAttribute("aria-label", playing ? "Pause" : "Play");
-}
-
-// Each tap moves on: off, everything, this song, off.
-function showRepeat(mode) {
-  const [next, label] = {
-    off: ["context", "Repeat is off"],
-    context: ["track", "Repeating all"],
-    track: ["off", "Repeating this song"],
-  }[mode];
-  $("repeat").dataset.button = "repeat-" + next;
-  $("repeat").setAttribute("aria-label", label);
-  $("repeat").classList.toggle("on", mode !== "off");
-  $("repeat").classList.toggle("one-song", mode === "track");
-}
-
-function showSong(title, artist, art, source = "", device = "") {
-  $("title").textContent = title;
-  $("artist").textContent = artist;
-  $("source").textContent = source;
-  $("device").textContent = device;
-  for (const image of [$("hero"), $("thumb")]) {
-    if (!art) image.removeAttribute("src");
-    else if (image.getAttribute("src") !== art) image.src = art;
-  }
-}
-
-// The big cover replaces the small one until the chat starts.
-function arrange() {
-  document.body.classList.toggle("talking", shown > 0);
-  document.body.classList.toggle("hero-shown", shown === 0);
-}
-
-async function checkPlaying() {
-  try {
-    const response = await call("/playing");
-    if (!response.ok) throw new Error();
-    const now = await response.json();
-    showPlaying(Boolean(now.playing));
-    showRepeat(now.repeat || "off");
-    showSong(now.track ? now.track.name : "Nothing playing",
-             now.track ? now.track.artists.join(", ") : "", now.art,
-             // With no playlist behind it (a single song or search), name the album.
-             now.source || (now.album ? "Album: " + now.album : ""),
-             now.device ? (now.playing ? "Playing on " : "Paused on ") + now.device : "");
-  } catch (error) {
-    showSong("Can't see what's playing", "", "");
-  }
-}
-
-// Ask less often than the chat, and not at all while the page is hidden.
-async function watchPlaying() {
-  if (!document.hidden) await checkPlaying();
-  setTimeout(watchPlaying, 5000);
-}
-document.addEventListener("visibilitychange", () => { if (!document.hidden) checkPlaying(); });
-
-$("controls").addEventListener("click", async event => {
-  const button = event.target.closest("button");
-  if (!button) return;
-  const name = button.dataset.button;
-  button.disabled = true;
-  try {
-    const response = await call("/player", {button: name});
-    const {problem} = await response.json();
-    $("voice").textContent = response.ok ? problem : "That button did not work.";
-    if (response.ok && !problem) {
-      if (name === "play" || name === "pause") showPlaying(name === "play");
-      if (name.startsWith("repeat-")) showRepeat(name.slice(7));
-      setTimeout(checkPlaying, 900);  // Spotify takes a moment to catch up
-    }
-  } catch (error) {
-    $("voice").textContent = stopped;
-  }
-  button.disabled = false;
 });
 
 $("ideas").addEventListener("click", event => {
@@ -343,7 +565,7 @@ if (Recognition && !navigator.standalone) {
     stopAfter(1500);
   };
   recognition.onerror = event => {
-    $("voice").textContent = problems[event.error] || "Could not hear you (" + event.error + ").";
+    $("status").textContent = ""; $("voice").textContent = problems[event.error] || "Could not hear you (" + event.error + ").";
     // Safari does not always send onend after an error.
     clearTimeout(timer);
     listening = false;
@@ -358,9 +580,17 @@ if (Recognition && !navigator.standalone) {
       $("voice").textContent = "I heard nothing. Check the microphone, or type your request.";
   };
 }
+// Ask less often than the chat, and not at all while the page is hidden.
+async function watchPlaying() {
+  if (!document.hidden) await checkPlaying();
+  setTimeout(watchPlaying, 5000);
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checkPlaying(); });
+setInterval(showProgress, 500);
+
 const hour = new Date().getHours();
 $("greeting").textContent = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
-arrange();
+loadHome();
 loop();
 watchPlaying();
 </script>
