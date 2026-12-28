@@ -70,6 +70,11 @@
   #queue .song { display: flex; align-items: center; gap: 10px; padding: 5px 0; }
   #queue .song .cover { width: 40px; border-radius: 4px; }
   #queue .song div { min-width: 0; }
+  #queue .song > div { flex: 1; }
+  #queue .drag { touch-action: none; cursor: grab; color: var(--soft); width: 40px; height: 40px; display: grid; place-items: center; flex: none; }
+  #queue .drag svg { width: 20px; height: 20px; }
+  #queue .song.moving { background: var(--higher); border-radius: 6px; }
+  #queue .song.moving .drag { cursor: grabbing; color: var(--text); }
   #queuebutton[aria-expanded="true"] { color: var(--green); }
   #open div { min-width: 0; }
   #mini b { font-size: 13px; }
@@ -344,19 +349,21 @@ $("devicebutton").onclick = async () => {
 };
 
 // Up next: read again with each look at the player while it is open.
-let queueShown = "";
+let queueShown = "", arranging = false;
 async function loadQueue() {
-  if ($("queue").hidden) return;
+  if ($("queue").hidden || arranging) return;
   try {
     const {next} = await get("/queue");
     const fresh = JSON.stringify(next);
-    if (fresh === queueShown) return;  // redrawing would lose your place in the list
+    if (arranging || fresh === queueShown) return;  // redrawing would lose your place in the list
     queueShown = fresh;
     $("upnext").replaceChildren(...next.map(song => {
       const image = el("img", "cover");
       image.alt = "";
       if (song.art) image.src = song.art;
-      return el("div", "song", image, el("div", "", el("span", "cut", song.name), el("span", "cut soft", song.artists.join(", "))));
+      const line = el("div", "song", image, el("div", "", el("span", "cut", song.name), el("span", "cut soft", song.artists.join(", "))), handle(song.name));
+      line.dataset.uri = song.uri;
+      return line;
     }));
     if (!next.length) $("upnext").append(el("p", "soft", "Nothing is queued."));
   } catch (error) {
@@ -364,6 +371,71 @@ async function loadQueue() {
     $("upnext").replaceChildren(el("p", "soft", "Can't see the queue."));
   }
 }
+
+// Drag a song by its handle, or focus the handle and use the up and down arrows.
+function handle(name) {
+  const grip = el("button", "drag");
+  grip.type = "button";
+  grip.setAttribute("aria-label", "Move " + name);
+  grip.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v2H4zM4 11h16v2H4zM4 15h16v2H4z"/></svg>';
+  return grip;
+}
+
+const order = () => [...$("upnext").querySelectorAll(".song")].map(line => line.dataset.uri);
+
+// The dragged line stays put in the page and its neighbours move around it,
+// so the browser does not lose hold of the finger.
+function moveTo(line, y) {
+  const middle = other => other.getBoundingClientRect().top + other.offsetHeight / 2;
+  while (line.previousElementSibling && y < middle(line.previousElementSibling)) line.after(line.previousElementSibling);
+  while (line.nextElementSibling && y > middle(line.nextElementSibling)) line.before(line.nextElementSibling);
+}
+
+async function saveOrder() {
+  await press("arrange", order());
+  queueShown = "";  // draw what Spotify really has
+  arranging = false;
+  setTimeout(loadQueue, 900);
+}
+
+$("upnext").addEventListener("pointerdown", event => {
+  const grip = event.target.closest(".drag");
+  if (!grip || arranging) return;
+  event.preventDefault();
+  arranging = true;
+  const line = grip.closest(".song"), before = order().join();
+  line.classList.add("moving");
+  grip.setPointerCapture(event.pointerId);
+  const move = e => {
+    const box = $("queue").getBoundingClientRect();
+    if (e.clientY < box.top + 50) $("queue").scrollTop -= 12;
+    if (e.clientY > box.bottom - 30) $("queue").scrollTop += 12;
+    moveTo(line, e.clientY);
+  };
+  const drop = () => {
+    for (const type of ["pointerup", "pointercancel"]) grip.removeEventListener(type, drop);
+    grip.removeEventListener("pointermove", move);
+    line.classList.remove("moving");
+    if (order().join() === before) arranging = false;
+    else saveOrder();
+  };
+  grip.addEventListener("pointermove", move);
+  grip.addEventListener("pointerup", drop);
+  grip.addEventListener("pointercancel", drop);
+});
+
+$("upnext").addEventListener("keydown", event => {
+  const grip = event.target.closest(".drag");
+  if (!grip || arranging || !["ArrowUp", "ArrowDown"].includes(event.key)) return;
+  event.preventDefault();
+  const line = grip.closest(".song");
+  const other = event.key === "ArrowUp" ? line.previousElementSibling : line.nextElementSibling;
+  if (!other) return;
+  arranging = true;
+  if (event.key === "ArrowUp") line.after(other);
+  else line.before(other);
+  saveOrder();
+});
 
 $("queuebutton").onclick = () => {
   $("queue").hidden = !$("queue").hidden;

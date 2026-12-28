@@ -239,6 +239,18 @@ class Tests(unittest.TestCase):
         self.assertIn("/me/player/pause", [path for _, path, _ in sent])  # it was paused, so it stays paused
         self.assertTrue(result["shuffle_turned_off"])
 
+    def test_dragged_order_is_saved_and_checked(self):
+        spotify = FakeSpotify([])
+        wanted = ["spotify:track:b", "spotify:track:a"]
+        answer = {"next": [{"uri": u} for u in wanted], "shuffle_turned_off": False}
+        spotify.arrange_queue = mock.Mock(return_value=answer)
+        self.assertEqual(web.press(spotify, "arrange", wanted), "")
+        spotify.arrange_queue.assert_called_once_with(uris=wanted)
+        answer["next"].reverse()
+        self.assertIn("queued by hand", web.press(spotify, "arrange", wanted))
+        with self.assertRaises(ValueError):
+            web.press(spotify, "arrange", ["http://x"])
+
     def test_nightly_job(self):
         job = routines.job()
         self.assertEqual(job["ProgramArguments"][-1], "run")

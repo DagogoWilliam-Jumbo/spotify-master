@@ -109,6 +109,8 @@ def action_for(button, value):
         return BUTTONS[button]
     if button == "seek" and isinstance(value, int):
         return "seek", {"position_ms": value}
+    if button == "arrange" and isinstance(value, list) and value and all(map(is_uri, value)):
+        return "arrange_queue", {"uris": value[:50]}
     if button == "device" and isinstance(value, str) and value:
         return "switch_device", {"device_id": value}
     if button in ("like", "unlike") and is_uri(value):
@@ -123,7 +125,7 @@ def press(spotify, button, value=None):
     action = getattr(spotify, name)
     try:
         try:
-            action(**settings)
+            result = action(**settings)
         except SpotifyError as error:
             if "NO_ACTIVE_DEVICE" not in str(error) or name == "switch_device":
                 raise
@@ -131,9 +133,16 @@ def press(spotify, button, value=None):
             devices = [d for d in spotify.devices() if d.get("id")]
             if not devices:
                 return "Open Spotify on your phone or Mac, then try again."
-            action(**settings, device_id=devices[0]["id"])
+            result = action(**settings, device_id=devices[0]["id"])
     except SpotifyError as error:
         return str(error)[:200]
+    if button == "arrange":
+        # Spotify plays hand-queued songs first and lets no app move them.
+        got = [song["uri"] for song in result["next"]]
+        if got[:len(value)] != value[:len(got)]:
+            return "Songs you queued by hand stay first, so that order could not be fully set."
+        if result["shuffle_turned_off"]:
+            return "Shuffle turned off to keep your order."
     if button in ("like", "unlike"):
         spotify.__dict__.setdefault("_liked", {})[value] = button == "like"
     return ""
