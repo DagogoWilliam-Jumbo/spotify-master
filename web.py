@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import urllib.parse
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -90,18 +91,45 @@ BUTTONS = {
     "next": ("skip_next", {}),
     "previous": ("skip_previous", {}),
     **{f"repeat-{mode}": ("set_repeat", {"mode": mode}) for mode in ("off", "context", "track")},
+    "shuffle-on": ("set_shuffle", {"on": True}),
+    "shuffle-off": ("set_shuffle", {"on": False}),
+    "play-liked": ("play_liked", {}),
 }
 
 
-def press(spotify, button):
+def is_uri(value):
+    return isinstance(value, str) and value.startswith("spotify:")
+
+
+def action_for(button, value):
+    """The method and settings for a button, checking anything the page sent with it."""
+    if button in BUTTONS:
+        return BUTTONS[button]
+    if button == "seek" and isinstance(value, int):
+        return "seek", {"position_ms": value}
+    if button == "play-tracks" and value and all(map(is_uri, value)):
+        return "play", {"uris": value[:50]}
+    if button == "play-context" and is_uri(value):
+        return "play", {"context_uri": value}
+    if button == "queue" and is_uri(value):
+        return "queue", {"uri": value}
+    if button == "device" and isinstance(value, str) and value:
+        return "switch_device", {"device_id": value}
+    if button in ("like", "unlike") and is_uri(value):
+        method = "save_to_library" if button == "like" else "remove_from_library"
+        return method, {"uris": [value]}
+    raise ValueError("unknown button")
+
+
+def press(spotify, button, value=None):
     """Run a playback button directly, without Claude. Returns a problem to show, or ""."""
-    name, settings = BUTTONS[button]
+    name, settings = action_for(button, value)
     action = getattr(spotify, name)
     try:
         try:
             action(**settings)
         except SpotifyError as error:
-            if "NO_ACTIVE_DEVICE" not in str(error):
+            if "NO_ACTIVE_DEVICE" not in str(error) or name == "switch_device":
                 raise
             # Nothing is playing anywhere yet, so use the first device that is open.
             devices = [d for d in spotify.devices() if d.get("id")]
@@ -110,6 +138,8 @@ def press(spotify, button):
             action(**settings, device_id=devices[0]["id"])
     except SpotifyError as error:
         return str(error)[:200]
+    if button in ("like", "unlike"):
+        spotify.__dict__.setdefault("_liked", {})[value] = button == "like"
     return ""
 
 
@@ -146,13 +176,28 @@ def make_server(session, port=PORT, phone_host=""):
                 self._send(200, PAGE.read_text().replace("__TOKEN__", token), "text/html")
             elif self.path == "/state" and self._trusted():
                 self._send(200, json.dumps(session.state()))
-            elif self.path == "/playing" and self._trusted():
-                try:
-                    self._send(200, json.dumps(session.chat.spotify.now_playing()))
-                except SpotifyError:
-                    self._send(502, "{}")
+            elif self._trusted():
+                self._data()
             else:
                 self._send(403, "{}")
+
+        def _data(self):
+            url = urllib.parse.urlparse(self.path)
+            query = dict(urllib.parse.parse_qsl(url.query)).get("q", "")[:200]
+            spotify = session.chat.spotify
+            pages = {
+                "/playing": lambda: spotify.now_playing(),
+                "/home": lambda: spotify.home(),
+                "/library": lambda: spotify.playlist_cards(),
+                "/devices": lambda: spotify.devices(),
+                "/search": lambda: spotify.search_cards(query),
+            }
+            if url.path not in pages:
+                return self._send(404, "{}")
+            try:
+                self._send(200, json.dumps(pages[url.path]()))
+            except SpotifyError as error:
+                self._send(502, json.dumps({"problem": str(error)[:200]}))
 
         def do_POST(self):
             if not self._trusted():
@@ -168,7 +213,7 @@ def make_server(session, port=PORT, phone_host=""):
                         raise ValueError("empty")
                     return self._send(202 if session.start(text) else 409, "{}")
                 if self.path == "/player":
-                    problem = press(session.chat.spotify, body["button"])
+                    problem = press(session.chat.spotify, body["button"], body.get("value"))
                     return self._send(200, json.dumps({"problem": problem}))
                 if self.path == "/confirm":
                     session.decide(body["id"], body["yes"])

@@ -198,6 +198,16 @@ class Tests(unittest.TestCase):
         self.assertEqual(spotify.playing_from({"type": "collection", "uri": "x"}), "Liked Songs")
         self.assertEqual(spotify.playing_from(None), "")
 
+    def test_screen_buttons_check_what_the_page_sends(self):
+        spotify = FakeSpotify([])
+        self.assertEqual(web.press(spotify, "play-context", "spotify:playlist:a"), "")
+        self.assertEqual(spotify.calls[-1][2], {"context_uri": "spotify:playlist:a"})
+        self.assertEqual(web.press(spotify, "like", "spotify:track:1"), "")
+        self.assertTrue(spotify.is_liked("spotify:track:1"))
+        for button, value in (("play-context", "http://x"), ("seek", "5"), ("delete-all", None)):
+            with self.assertRaises(ValueError):
+                web.press(spotify, button, value)
+
     def test_nightly_job(self):
         job = routines.job()
         self.assertEqual(job["ProgramArguments"][-1], "run")
